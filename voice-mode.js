@@ -1,9 +1,17 @@
 import { RealtimeVoiceSession, VOICE_OPTIONS, loadSelectedVoice, saveSelectedVoice } from "./voice-assistant.js";
 
 export const VOICE_STATUS = Object.freeze({
-  idle: "語音待命", connecting: "連線中…", listening: "正在聆聽", user_speaking: "正在聽您說話",
-  answering: "AI 正在思考", speaking: "AI 正在說話", muted: "麥克風已靜音"
+  idle: "語音待命 / Voice chat ready",
+  connecting: "連線中… / Connecting…",
+  listening: "正在聆聽 / Listening",
+  user_speaking: "正在聽您說話 / Listening to you",
+  answering: "AI 正在思考 / Preparing a reply",
+  speaking: "AI 正在說話 / AI is speaking",
+  muted: "麥克風已靜音 / Microphone muted"
 });
+
+const MICROPHONE_LABEL = "🎙️ 靜音 / Mute";
+const UNMUTE_LABEL = "🔇 解除靜音 / Unmute";
 
 export class VoiceMode {
   constructor({ root, home, storage = globalThis.localStorage, sessionFactory, onClose }) {
@@ -15,6 +23,8 @@ export class VoiceMode {
     this.muteButton = root.querySelector("[data-voice-mute]");
     this.voiceSelector = root.querySelector("[data-voice-selector]");
     this.sessionFactory = sessionFactory || (callbacks => new RealtimeVoiceSession(callbacks));
+    this.muteButton.textContent = MICROPHONE_LABEL;
+    this.renderState("idle");
     for (const voice of VOICE_OPTIONS) {
       const option = this.root.ownerDocument.createElement("option");
       option.textContent = `${voice.label} — ${voice.description}`; option.value = voice.id;
@@ -36,7 +46,9 @@ export class VoiceMode {
     this.session = this.sessionFactory({
       onState: state => this.renderState(state),
       onTranscript: turn => this.addTranscript(turn),
-      onError: message => { this.error.textContent = message; }
+      onError: message => {
+        this.error.textContent = `${message}\nIf the issue continues, end voice chat and type your question on the home screen.`;
+      }
     });
     const connected = await this.session.start(this.voiceSelector.value);
     if (!connected) this.renderState("idle");
@@ -51,7 +63,7 @@ export class VoiceMode {
 
   addTranscript(turn) {
     const line = document.createElement("p");
-    const speaker = turn.role === "assistant" ? "AI" : "您";
+    const speaker = turn.role === "assistant" ? "AI" : "您 / You";
     line.textContent = `${speaker}：${turn.text}`;
     this.transcript.append(line);
   }
@@ -60,7 +72,7 @@ export class VoiceMode {
     if (!this.session?.active) return;
     const muted = this.session.setMuted(!this.session.muted);
     this.muteButton.setAttribute("aria-pressed", String(muted));
-    this.muteButton.textContent = muted ? "🔇 解除靜音" : "🎙️ 麥克風";
+    this.muteButton.textContent = muted ? UNMUTE_LABEL : MICROPHONE_LABEL;
   }
 
   async changeVoice() {
@@ -79,7 +91,7 @@ export class VoiceMode {
     this.home?.removeAttribute("inert");
     document.body.classList.remove("voice-mode-open");
     this.muteButton.setAttribute("aria-pressed", "false");
-    this.muteButton.textContent = "🎙️ 麥克風";
+    this.muteButton.textContent = MICROPHONE_LABEL;
     this.renderState("idle");
     this.onClose();
   }
