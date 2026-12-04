@@ -7,6 +7,8 @@ import { frontDeskService, preserveHumanHold } from "../../ai-core/front-desk/se
 import { deskEnabled } from "../../ai-core/front-desk/store.js";
 import { aiMessage } from "../../ai-core/message-identity.js";
 
+import { lineGuestImageReply } from "../../ai-core/line-guest-images.js";
+
 const LINE_REPLY_URL = "https://api.line.me/v2/bot/message/reply";
 const MAX_BODY_BYTES = 1_000_000;
 const DEDUPE_TTL_MS = 10 * 60_000;
@@ -43,11 +45,11 @@ function eventKey(event) {
   return `hash:${createHash("sha256").update(JSON.stringify(event)).digest("hex")}`;
 }
 
-async function replyText(replyToken, text, accessToken, fetchImpl = fetch) {
+async function replyMessage(replyToken, text, images, accessToken, fetchImpl) {
   const response = await fetchImpl(LINE_REPLY_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ replyToken, messages: [{ type: "text", text: aiMessage(text) }] }),
+    body: JSON.stringify({ replyToken, messages: [{ type: "text", text: aiMessage(text) }, ...images] }),
     signal: AbortSignal.timeout(8_000)
   });
   if (!response.ok) {
@@ -74,6 +76,14 @@ export async function processLineEvent(event, { accessToken, fetchImpl = fetch, 
     }
     if (typeof event.replyToken !== "string" || !event.replyToken) throw new Error("missing_reply_token");
     if (deskEnabled(env) && (!conversationService || !hmacSecret)) throw new Error("front_desk_state_unavailable");
+    let images = [];
+    const answerLine = (message, options) => {
+      const visual = lineGuestImageReply(message, env);
+      if (!visual) return answer(message, options);
+      images = visual.messages;
+      return visual.answer;
+    };
+    const send = text => replyMessage(event.replyToken, text, images, accessToken, fetchImpl);
     let response;
     if (conversationService && hmacSecret) {
       const id = lineConversationId(event.source, hmacSecret);
@@ -82,15 +92,15 @@ export async function processLineEvent(event, { accessToken, fetchImpl = fetch, 
       if (desk) return desk.incoming({
         id, channel: "line", message: event.message.text,
         route: { channel: "line", recipientId: event.source.userId, lastInboundAt: event.timestamp },
-        generate: mayAct => answerWithConversation({ id, channel: "line", message: event.message.text, service: conversationService, answer, beforeExternalAction: mayAct, deferPersistence: true }),
-        send: text => replyText(event.replyToken, text, accessToken, fetchImpl)
+        generate: mayAct => answerWithConversation({ id, channel: "line", message: event.message.text, service: conversationService, answer: answerLine, beforeExternalAction: mayAct, deferPersistence: true }),
+        send
       });
       if (event.source?.type === "user" && await preserveHumanHold({ conversations: conversationService, id, channel: "line", message: event.message.text, env })) return { outcome: "human", conversationId: id };
-      response = (await answerWithConversation({ id, channel: "line", message: event.message.text, service: conversationService, answer })).answer;
+      response = (await answerWithConversation({ id, channel: "line", message: event.message.text, service: conversationService, answer: answerLine })).answer;
     } else {
-      response = await answer(event.message.text, { channel: "line", handoffService: async () => ({ attempted: false }) });
+      response = await answerLine(event.message.text, { channel: "line", handoffService: async () => ({ attempted: false }) });
     }
-    await replyText(event.replyToken, response, accessToken, fetchImpl);
+    await send(response);
     return { outcome: "replied" };
 }
 
