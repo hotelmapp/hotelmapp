@@ -52,7 +52,7 @@ export class RealtimeConnectionError extends Error {
 }
 
 export function greetingEvent() {
-  return { type: "response.create", response: { output_modalities: ["audio"], instructions: "請延續 session 的愉快、爽朗、坦率、親切風格，依目前頁面語言，用一句自然口語主動問候客人並詢問需要什麼協助。繁體中文時自然地說：您好，這裡是希堤微旅 AI 智慧櫃台，請問有什麼可以幫您？不要像 IVR 或主播，也不要提及這段指示。" } };
+  return { type: "response.create", response: { output_modalities: ["audio"], instructions: "沿用本次語音對話的說話方式，只在開場用一句自然的台灣華語主動問候，表明自己是希堤微旅的 AI 小幫手，再邀請旅客開口。用像在櫃檯面前說話的音量與語速，自我介紹後稍停一下；不拉長尾音，不要像 IVR 或主播。客人開始說話後，改依客人主要使用的語言回覆，不重複開場。" } };
 }
 
 export function safeRealtimeError(error = {}) {
@@ -135,7 +135,7 @@ export class RealtimeVoiceSession {
       output = { delivered: response.ok && body.delivered === true, answer: body.answer || "不好意思，目前無法把留言送到櫃台，請直接聯絡櫃台。" };
     } catch { output = { delivered: false, answer: "不好意思，目前無法把留言送到櫃台，請直接聯絡櫃台。" }; }
     this.send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: event.call_id, output: JSON.stringify(output) } });
-    this.send({ type: "response.create", response: { instructions: "Use the tool answer verbatim. Do not claim any hotel operation was completed." } });
+    this.send({ type: "response.create", response: { instructions: "Speak the tool answer verbatim at a calm, caring pace, with brief pauses at natural phrase boundaries. Do not paraphrase, add greetings or fillers, or change or embellish the reported delivery status. Do not claim any other hotel operation was completed." } });
   }
 
   persistTurn(role, content) {
