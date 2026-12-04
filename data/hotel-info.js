@@ -1,10 +1,11 @@
-// 唯一內容來源：〈希堤微旅 AI 櫃檯知識庫 V2.5〉正式版（2026-11-11）。
+// 基礎內容來源：〈希堤微旅 AI 櫃檯知識庫 V2.5〉正式版（2026-11-11）。
 // V2.5 依交通部觀光署 2026-11-10 公告，將平日住宿獎助及生日住宿券期限延長至 2026-12-31。
+// 地址、停車場客服狀態、家庭房衛浴及早餐菜單依 2026-12-05 飯店補充更新。
 // 櫃檯內部核銷 SOP 不屬於旅客知識。
 // 未出現在正式知識中的資訊必須維持 null，不得以 placeholder 或常識補值。
 export const hotelKnowledge = {
   source: { title: "希堤微旅 AI 櫃檯知識庫 V2.5 正式版", date: "2026-11-11", basedOn: "V2.4 正式版（2026-08-29）" },
-  identity: { name: "希堤微旅", address: "台中市上石路158號", website: "https://www.hotelm.com.tw/", bookingUrl: "https://book-directonline.com/properties/HotelMappTaichungDIrect?locale=zh-TW" },
+  identity: { name: "希堤微旅", address: "台中市西屯區上石路158號", website: "https://www.hotelm.com.tw/", bookingUrl: "https://book-directonline.com/properties/HotelMappTaichungDIrect?locale=zh-TW" },
   contact: {
     frontDeskPhone: "04-2707-8378",
     fax: "04-2708-7287",
@@ -39,6 +40,8 @@ export const hotelKnowledge = {
     location: "二樓餐廳",
     takeawayAvailable: true,
     menuChoiceCount: 4,
+    menuExamples: ["法式經典", "美式的幸福", "英國的日常", "旅途的圓滿"],
+    sameDayAddOn: "訂房未含早餐，當天 07:00 後可致電櫃檯加購。",
     menuPolicy: "實際餐點內容會不定時更換，以當天 Menu 為準；不得列舉未記載的菜色。",
     selfServiceDrinks: "部分飲料（例如咖啡）採自助式。",
     vegetarianOption: "可以安排；旅客須提前告知櫃台，由餐廳將肉類更換為蛋奶素餐點。",
@@ -74,7 +77,7 @@ export const hotelKnowledge = {
       navigation: "可導航至「全國電子逢甲店」；抵達後依櫃檯引導停入隔壁的配合停車場。",
       source: "飯店營運方於 2026-08-29 確認的停車說明與示意圖"
     }],
-    rules: ["停妥後務必告知櫃檯車號，由櫃檯輸入停車系統；完成後即可自由進出。", "每間客房提供 1 台免費停車；第 2 台車加收 NT$200 停車費。", "無法進出時聯絡停車場客服，告知為希堤微旅住客。"],
+    rules: ["停妥後務必告知櫃檯車號，由櫃檯輸入停車系統；完成後即可自由進出。", "每間客房提供 1 台免費停車；第 2 台車加收 NT$200 停車費。", "停車場無法進出時，可聯絡飯店櫃檯協助。停車場客服電話目前未提供。"],
     addresses: null, supportPhone: null
   },
   rooms: [
@@ -85,7 +88,7 @@ export const hotelKnowledge = {
     { name: "城市伴侶雙人房", count: 3, size: "約 6 坪", beds: "兩小床可併床", bathtub: false, extraBeds: 0, positioning: "有對外窗；朋友同行或兩大兩小預算型小家庭" },
     { name: "簡約旅行雙人房", count: 5, size: "約 5 坪", beds: "標準雙人床", bathtub: false, extraBeds: 0, positioning: "小陽台、房數多；詢問便宜房型時優先推薦" },
     { name: "經濟房", count: 1, size: "約 4.5 坪", beds: "標準雙人床 5×6.2 尺", bathtub: false, extraBeds: 0, positioning: "無陽台、有對外窗；全館最便宜、乾淨簡約、空間較小" },
-    { name: "家庭房", count: 1, size: "接近 30 坪", beds: "兩大床", bathtub: null, extraBeds: 2, positioning: "標準 4 人、最多 6 人；最適合家庭與加床" }
+    { name: "家庭房", count: 1, size: "接近 30 坪", beds: "兩大床", bathtub: false, bathroom: "乾濕分離淋浴間", extraBeds: 2, positioning: "標準 4 人、最多 6 人；最適合家庭與加床" }
   ],
   extraBed: { price: "NT$450／床，不含早餐", babyEquipment: "嬰兒床、床圍、消毒鍋、澡盆可提供；建議入住前一天告知，依數量與現場狀況確認，不預先保證。" },
   amenities: {
@@ -193,8 +196,8 @@ export const hotelKnowledge = {
     nextStep: "若旅客急著確認，可撥打櫃檯電話 04-2707-8378；也可回覆「幫我轉接櫃檯」，由系統進入留言轉接流程。",
     actionTruth: "未實際成功送達櫃檯前，不得聲稱已通知、已送出或已完成處理。"
   },
-  missing: ["停車場客服電話", "家庭房是否有浴缸", "兒童早餐價格", "具體取消與退款條件", "床墊與寢具的品牌、型號、尺寸及售價", "2026 平日住宿加碼補助第三晚是否另有補助"],
-  review: { contradictions: [], notes: ["家庭房浴缸欄原記載「依現場資料」，正式版列為尚未提供。", "餐廳、房價、房況、優惠及營業狀況是變動資料，不固化為事實。", "2026-08-21 補充停車位不提供預留、採先到先停，以及客房 Wi-Fi 連線資訊。", "2026-08-23 補充政府平日住宿補助旅客公開規則；櫃檯內部核銷 SOP 排除於旅客知識。", "2026-08-29 依飯店營運方說明與示意圖補正：門口為 3 個路邊停車格；停滿時由櫃檯引導至步行約 3 分鐘、位於青海路全國電子逢甲店隔壁的配合停車場；停妥後須提供車號，由櫃檯輸入系統後即可自由進出。舊有智惠街 135 號資料已移除。", "2026-08-29 將希堤微旅參加 2026 平日住宿補助列為明確結構化事實，供參加與否的問句直接取用。"] }
+  missing: ["停車場客服電話", "兒童早餐價格", "具體取消與退款條件", "床墊與寢具的品牌、型號、尺寸及售價", "2026 平日住宿加碼補助第三晚是否另有補助"],
+  review: { contradictions: [], notes: ["2026-12-05 飯店確認家庭房無浴缸，採乾濕分離淋浴。", "餐廳、房價、房況、優惠及營業狀況是變動資料，不固化為事實。", "2026-08-21 補充停車位不提供預留、採先到先停，以及客房 Wi-Fi 連線資訊。", "2026-08-23 補充政府平日住宿補助旅客公開規則；櫃檯內部核銷 SOP 排除於旅客知識。", "2026-08-29 依飯店營運方說明與示意圖補正：門口為 3 個路邊停車格；停滿時由櫃檯引導至步行約 3 分鐘、位於青海路全國電子逢甲店隔壁的配合停車場；停妥後須提供車號，由櫃檯輸入系統後即可自由進出。舊有智惠街 135 號資料已移除。", "2026-08-29 將希堤微旅參加 2026 平日住宿補助列為明確結構化事實，供參加與否的問句直接取用。"] }
 };
 
 export function knowledgeForPrompt() {

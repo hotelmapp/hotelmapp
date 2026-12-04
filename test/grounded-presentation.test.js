@@ -90,11 +90,17 @@ test("presentation payload contains only selected grounding and the verified dra
 });
 
 test("unconfirmed hotel details use one concise phone-or-message reply", async () => {
-  for (const question of ["房內有熨斗嗎？", "有機場接駁服務嗎？", "家庭房有浴缸嗎？", "小朋友早餐多少錢？"]) {
+  for (const question of ["房內有熨斗嗎？", "有機場接駁服務嗎？", "停車場客服電話是多少？", "小朋友早餐多少錢？"]) {
     const answer = await answerGuestMessage(question, { env: {}, logger: silentLogger });
     assert.match(answer, /^您好～不好意思，這個問題我目前沒有確認到正確資料/u, question);
     assert.match(answer, /櫃檯電話 04-2707-8378/u, question);
     assert.match(answer, /回覆「幫我轉接櫃檯」/u, question);
     assert.doesNotMatch(answer, /知識庫|資料庫|已通知|已轉接/u, question);
   }
+});
+
+
+test("family room bathroom details are confirmed", async () => {
+  const answer = await answerGuestMessage("家庭房有浴缸嗎？", { env: {}, logger: silentLogger });
+  assert.match(answer, /沒有浴缸.*乾濕分離/u);
 });

@@ -12,7 +12,7 @@ const TOPIC_PATTERNS = Object.freeze({
   late_checkout: /延後退房|晚點退房|late[ -]?check[ -]?out/iu,
   check_out: /退房|check[ -]?out|チェックアウト|체크아웃/iu,
   luggage: /行李|寄放|luggage|baggage/iu,
-  room_type: /房型|雙人房|家庭房|room type|bed type/iu,
+  room_type: /房型|雙人房|家庭房|ファミリールーム|패밀리룸|family room|room type|bed type/iu,
   baby_equipment: /嬰兒床|床圍|消毒鍋|澡盆|baby (?:crib|cot|equipment)/iu,
   transportation: /交通|計程車|叫車|接駁|taxi|transport|shuttle/iu,
   cancellation: /取消|退款條件|cancellation/iu,

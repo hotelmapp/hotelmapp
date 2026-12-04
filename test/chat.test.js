@@ -290,7 +290,7 @@ test("makes an outgoing Responses API request before returning its answer", asyn
     assert.match(payload.instructions, /08:00–10:00/);
     assert.match(payload.instructions, /唯一正式飯店知識來源/);
     assert.match(payload.instructions, /不得猜測即時房價/);
-    return new Response(JSON.stringify({ output_text: "飯店地址是台中市上石路158號。" }), {
+    return new Response(JSON.stringify({ output_text: "飯店地址是台中市西屯區上石路158號。" }), {
       status: 200,
       headers: { "x-request-id": "req_success" }
     });
@@ -304,7 +304,7 @@ test("makes an outgoing Responses API request before returning its answer", asyn
   await handler({ method: "POST", body: { message: "飯店地址在哪裡？" } }, res);
   assert.equal(requested, true);
   assert.equal(res.statusCode, 200);
-  assert.match(res.body.answer, /飯店地址是台中市上石路158號。/u);
+  assert.match(res.body.answer, /飯店地址是台中市西屯區上石路158號。/u);
   assert.doesNotMatch(res.body.answer, /^(?:好的～|可以喔～|可以的|沒問題，)/u);
   assert.equal(res.body.diagnostic.knowledgeVersion, "2.5");
   assert.equal(res.headers["X-Chat-Knowledge-Version"], "2.5");
@@ -345,7 +345,7 @@ test("sends the confirmed checkout fact to the Responses API", async t => {
 });
 
 test("contains confirmed answers for the required guest scenarios", () => {
-  assert.equal(hotelKnowledge.identity.address, "台中市上石路158號");
+  assert.equal(hotelKnowledge.identity.address, "台中市西屯區上石路158號");
   assert.equal(hotelKnowledge.contact.frontDeskPhone, "04-2707-8378");
   assert.equal(hotelKnowledge.contact.email, "hotel.mapp158@gmail.com");
   assert.match(hotelKnowledge.contact.line, /LINE 搜尋「希堤微旅」/);
@@ -383,7 +383,7 @@ test("answers breakfast regressions from structured facts without inventing menu
 test("keeps all required breakfast fields structured and unknown child pricing null", () => {
   assert.deepEqual(Object.keys(hotelKnowledge.breakfast), [
     "serviceHours", "serviceStart", "orderCheckInCutoff", "diningAfterCutoff", "pricePerPerson", "serviceStyle", "cuisineStyle", "location",
-    "takeawayAvailable", "menuChoiceCount", "menuPolicy", "selfServiceDrinks",
+    "takeawayAvailable", "menuChoiceCount", "menuExamples", "sameDayAddOn", "menuPolicy", "selfServiceDrinks",
     "vegetarianOption", "childPrice", "preorderRecommendation", "notes"
   ]);
   assert.equal(hotelKnowledge.breakfast.childPrice, null);
@@ -402,7 +402,7 @@ test("keeps remaining missing facts unknown while exposing confirmed Wi-Fi", () 
     password: "00000000",
     passwordDescription: "密碼為 8 個 0。"
   });
-  assert.equal(hotelKnowledge.rooms.find(room => room.name === "家庭房").bathtub, null);
+  assert.equal(hotelKnowledge.rooms.find(room => room.name === "家庭房").bathtub, false);
   assert.equal(hotelKnowledge.missing.includes("Wi-Fi／網路連線資訊"), false);
   assert.equal(hotelKnowledge.review.contradictions.length, 0);
 });

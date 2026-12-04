@@ -1,3 +1,4 @@
+import { renderGuestImages } from "./guest-images.js";
 import { RealtimeVoiceSession, VOICE_OPTIONS, loadSelectedVoice, saveSelectedVoice } from "./voice-assistant.js";
 
 export const VOICE_STATUS = Object.freeze({
@@ -19,6 +20,7 @@ export class VoiceMode {
     this.status = root.querySelector("[data-voice-status]");
     this.orb = root.querySelector("[data-voice-orb]");
     this.error = root.querySelector("[data-voice-error]");
+    this.images = root.querySelector("[data-voice-images]");
     this.transcript = root.querySelector("[data-voice-transcript]");
     this.muteButton = root.querySelector("[data-voice-mute]");
     this.voiceSelector = root.querySelector("[data-voice-selector]");
@@ -43,6 +45,7 @@ export class VoiceMode {
     document.body.classList.add("voice-mode-open");
     this.error.textContent = "";
     this.transcript.replaceChildren();
+    renderGuestImages(this.images, "");
     this.session = this.sessionFactory({
       onState: state => this.renderState(state),
       onTranscript: turn => this.addTranscript(turn),
@@ -62,6 +65,7 @@ export class VoiceMode {
   }
 
   addTranscript(turn) {
+    if (turn.role === "user") renderGuestImages(this.images, turn.text, { keepOnUnmatched: true });
     const line = document.createElement("p");
     const speaker = turn.role === "assistant" ? "AI" : "您 / You";
     line.textContent = `${speaker}：${turn.text}`;

@@ -58,6 +58,12 @@
     .voice-transcript { width: 100%; margin-top: 20px; text-align: left; }
     .voice-transcript summary { cursor: pointer; color: #b8c9d3; text-align: center; }
     .voice-transcript__body { max-height: 160px; overflow: auto; margin-top: 10px; padding: 10px 16px; border-radius: 12px; background: rgba(0,0,0,.2); }
+    .guest-images { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 12px 0; }
+    .guest-images[hidden] { display: none; }
+    .guest-images > * { min-width: 0; width: min(100%, 240px); }
+    .guest-images a { color: inherit; }
+    .guest-images small { display: block; }
+    .guest-images img { display: block; width: 100%; height: 100px; object-fit: contain; border-radius: 8px; background: #fff; }
     body.voice-mode-open { overflow: hidden; }
     @media (max-width: 520px) { body { padding: 12px; } .card { margin: 12px auto; padding: 24px 16px; } #contactForm { grid-template-columns: 1fr; } #contactForm .wide { grid-column: auto; } .voice-mode__content { padding: 24px 0; } }
   </style>
@@ -92,6 +98,7 @@
     </div>
 
     <div id="answer" role="status" aria-live="polite">您好！請問今天有什麼可以協助您的呢？<span class="english-line" lang="en">Hello! How can I help you today?</span></div>
+    <div id="chatImages" class="guest-images" hidden></div>
     <p class="notice">AI 提供一般旅宿資訊。訂房修改、退款、設備故障或其他特殊需求，請聯絡真人櫃檯協助。
       <span class="english-line" lang="en">The AI concierge can answer general questions about your stay. For booking changes, refunds, maintenance issues, or special requests, please contact our front desk.</span>
     </p>
@@ -122,6 +129,7 @@
         <select data-voice-selector aria-label="選擇 AI 語音 / Choose an AI voice"></select>
         <button type="button" class="end-call" data-voice-end>結束對話 <span lang="en">/ End chat</span></button>
       </div>
+      <div class="guest-images" data-voice-images hidden></div>
       <details class="voice-transcript">
         <summary>查看對話紀錄 <span lang="en">/ View transcript</span></summary>
         <div class="voice-transcript__body" data-voice-transcript></div>
@@ -131,12 +139,14 @@
 
   <script type="module">
     import { dateFromConversation, renderTextWithLinks, summaryFromConversation } from "./chat-ui.js";
+    import { renderGuestImages } from "./guest-images.js";
     import { VoiceMode } from "./voice-mode.js";
 
     const form = document.getElementById("chatForm");
     const input = document.getElementById("question");
     const button = document.getElementById("submitButton");
     const answer = document.getElementById("answer");
+    const chatImages = document.getElementById("chatImages");
     const MAX_HISTORY_MESSAGES = 20;
     const conversationHistory = [];
     let conversationId = null;
@@ -149,6 +159,7 @@
     async function sendMessage(rawMessage, fromVoice = false) {
       const message = rawMessage.trim();
       if (!message) return;
+      renderGuestImages(chatImages, "");
 
       button.disabled = true;
       answer.textContent = "AI 正在思考中，請稍候…\nOne moment, please…";
@@ -178,6 +189,7 @@
         const assistantAnswer = body.answer.trim();
         if (typeof body.conversationId === "string") conversationId = body.conversationId;
         renderTextWithLinks(answer, assistantAnswer);
+        renderGuestImages(chatImages, message);
         conversationHistory.push(
           { role: "user", content: message },
           { role: "assistant", content: assistantAnswer }
