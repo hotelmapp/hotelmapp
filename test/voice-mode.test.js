@@ -37,15 +37,15 @@ test("opens an immersive voice mode, shows states, and keeps transcript hidden i
     assert.equal(root.attributes["aria-hidden"], "false");
     assert.equal(home.attributes.inert, "");
     assert.equal(classes.has("voice-mode-open"), true);
-    assert.equal(root.nodes["[data-voice-status]"].textContent, "正在聆聽");
+    assert.equal(root.nodes["[data-voice-status]"].textContent, "正在聆聽 / Listening");
     callbacks.onState("user_speaking");
     assert.equal(root.dataset.state, "user_speaking");
     callbacks.onState("answering");
-    assert.equal(root.nodes["[data-voice-status]"].textContent, "AI 正在思考");
+    assert.equal(root.nodes["[data-voice-status]"].textContent, "AI 正在思考 / Preparing a reply");
     callbacks.onState("speaking");
-    assert.equal(root.nodes["[data-voice-status]"].textContent, "AI 正在說話");
+    assert.equal(root.nodes["[data-voice-status]"].textContent, "AI 正在說話 / AI is speaking");
     callbacks.onTranscript({ role: "user", text: "早餐幾點？" });
-    assert.equal(root.nodes["[data-voice-transcript]"].children[0].textContent, "您：早餐幾點？");
+    assert.equal(root.nodes["[data-voice-transcript]"].children[0].textContent, "您 / You：早餐幾點？");
   } finally { mode.close(); global.document = oldDocument; }
 });
 
@@ -60,10 +60,12 @@ test("ending voice mode closes realtime resources and returns to text home", asy
     await mode.open();
     mode.toggleMute();
     assert.equal(root.nodes["[data-voice-mute]"].attributes["aria-pressed"], "true");
+    assert.match(root.nodes["[data-voice-mute]"].textContent, /Unmute/);
     mode.close();
     assert.equal(stopped, 1);
     assert.equal(root.hidden, true);
     assert.equal(home.attributes.inert, undefined);
     assert.equal(classes.has("voice-mode-open"), false);
+    assert.match(root.nodes["[data-voice-mute]"].textContent, /Mute/);
   } finally { global.document = oldDocument; }
 });
