@@ -52,7 +52,7 @@ export class RealtimeConnectionError extends Error {
 }
 
 export function greetingEvent() {
-  return { type: "response.create", response: { output_modalities: ["audio"], instructions: "沿用本次語音對話的說話方式，只在開場用一句自然的台灣華語主動問候，表明自己是希堤微旅的 AI 小幫手，再邀請旅客開口。用像在櫃檯面前說話的音量與語速，自我介紹後稍停一下；不拉長尾音，不要像 IVR 或主播。客人開始說話後，改依客人主要使用的語言回覆，不重複開場。" } };
+  return { type: "response.create", response: { output_modalities: ["audio"], instructions: "只在開場用自然的台灣華語輕聲打招呼，例如『嗨，我是希堤微旅的 AI 小幫手。』說完就停，讓旅客先開口。不補功能介紹、制式問句或第二句問候；之後依旅客主要使用的語言接話，不重複開場。" } };
 }
 
 export function safeRealtimeError(error = {}) {
