@@ -273,6 +273,13 @@ export function renderHospitalityFact({ topic, intent, facts, message = "", lang
     if (intent === "parking_partner_location") {
       const lot = parking.partnerLots?.[0];
       if (!lot) return null;
+      const zhihui = parking.partnerLots[1];
+      if (zhihui && /智[慧惠]街|Zhihui/iu.test(message)) {
+        if (language === "en") return "Yes, the Zhihui Street lot is a partner lot. It’s the upper P on the parking map. Please follow the front desk’s directions.";
+        if (language === "ja") return "智惠街の駐車場も提携しています。駐車マップの上側のPマークをご参照ください。";
+        if (language === "ko") return "즈후이제 주차장도 제휴 주차장입니다. 주차 지도의 위쪽 P 표시를 참고해 주세요.";
+        return `有的～${zhihui.name}也是配合停車場，位置在${zhihui.location}。請依櫃檯引導停放。`;
+      }
       if (language === "en") return `If the ${parking.hotelSpaces} roadside spaces outside the hotel are full, the front desk will direct you to our partner lot next to the All Nation Electronics Fengjia store on Qinghai Road, about a ${lot.walkingMinutes}-minute walk away. After parking, please give your license plate number to the front desk so we can enter it in the system for free entry and exit.`;
       if (language === "ja") return `ホテル前の路上駐車枠${parking.hotelSpaces}台分が満車の場合、徒歩約${lot.walkingMinutes}分、青海路の全国電子逢甲店隣にある提携駐車場へフロントがご案内します。駐車後は車両番号をフロントへお知らせください。システム登録後は自由に出入りできます。`;
       if (language === "ko") return `호텔 앞 노상 주차 공간 ${parking.hotelSpaces}곳이 모두 차면 프런트에서 도보 약 ${lot.walkingMinutes}분 거리인 칭하이로의 전국전자 펑지아점 옆 제휴 주차장으로 안내해 드립니다. 주차 후 차량 번호를 프런트에 알려 주시면 시스템 등록 후 자유롭게 출입하실 수 있습니다.`;

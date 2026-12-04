@@ -165,3 +165,13 @@ test("Web, LINE, and Voice share factual precedence and contract", () => {
   assert.match(voice, /recommendation 絕不可改寫為必須/u);
   assert.match(voice, /orderCheckInCutoff/u);
 });
+
+
+test("Zhihui Street is a confirmed partner while Qinghai Road remains the primary recommendation", async () => {
+  const message = "智惠街停車場也是配合停車場嗎？";
+  const grounding = resolveKnowledgeGrounding(message);
+  assert.match(grounding.facts.parking.partnerRecommendation, /優先推薦青海路全國電子逢甲店/u);
+  const answer = await answerGuestMessage(message, { grounding, channel: "line", env: {} });
+  assert.match(answer, /智惠街停車場也是配合停車場/u);
+  assert.doesNotMatch(answer, /135號/u);
+});

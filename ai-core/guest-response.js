@@ -232,7 +232,20 @@ export function frontDeskContactReply(message) {
 const QUESTION_PATTERN = /[?？]|(?:嗎|呢|哪(?:裡|邊)?|多少|幾點|怎麼|如何|是否|有沒有)\s*[。！!]*$/iu;
 const UNSUPPORTED_HOTEL_DETAIL = /浴缸|熨斗|停車場客服|接駁|游泳池|健身(?:房|室)|微波爐|bathtub|iron|pool|gym|microwave|shuttle/iu;
 const DYNAMIC_LOCAL_TOPIC = /餐廳|美食|景點|附近|天氣|restaurant|attraction|weather/iu;
-const KNOWN_MISSING_DETAIL = /(?:兒童|小朋友|小孩).*(?:早餐).*(?:多少|價格|費用|價錢)|(?:早餐).*(?:兒童|小朋友|小孩).*(?:多少|價格|費用|價錢)|家庭房.*浴缸|浴缸.*家庭房|停車場.*(?:客服|電話)|(?:取消|退款).*(?:條件|規定|費用|金額)|(?:床墊|寢具).*(?:品牌|型號|尺寸|售價|哪一牌)|(?:補助|住宿獎助).*(?:第三晚|第\s*3\s*晚)|(?:第二晚|連續入住).*(?:第一晚|住宿證明|證明)|(?:機場|高鐵|車站)?.{0,8}接駁/iu;
+const KNOWN_MISSING_DETAIL = /(?:兒童|小朋友|小孩).*(?:早餐).*(?:多少|價格|費用|價錢)|(?:早餐).*(?:兒童|小朋友|小孩).*(?:多少|價格|費用|價錢)|停車場.*(?:客服|電話)|(?:取消|退款).*(?:條件|規定|費用|金額)|(?:床墊|寢具).*(?:品牌|型號|尺寸|售價|哪一牌)|(?:補助|住宿獎助).*(?:第三晚|第\s*3\s*晚)|(?:第二晚|連續入住).*(?:第一晚|住宿證明|證明)|(?:機場|高鐵|車站)?.{0,8}接駁/iu;
+
+function familyBathroomReply(message, language, grounding) {
+  if (grounding?.topic !== "room_type" || !/家庭房|family room|ファミリールーム|패밀리룸/iu.test(message) ||
+      !/浴缸|衛浴|乾濕|乾溼|淋浴|bath|shower|浴槽|シャワー|욕조|샤워/iu.test(message)) return null;
+  const room = grounding.facts?.rooms?.find(item => item.name === "家庭房");
+  if (room?.bathtub !== false || !room.bathroom) return null;
+  return {
+    "zh-TW": `家庭房沒有浴缸，採用${room.bathroom}喔。`,
+    en: "The family room has a separate shower area and no bathtub.",
+    ja: "ファミリールームには独立したシャワースペースがあり、浴槽はございません。",
+    ko: "패밀리룸에는 분리된 샤워 공간이 있으며 욕조는 없습니다."
+  }[language];
+}
 
 export function unknownInformationReply(message) {
   const phone = hotelKnowledge.contact.frontDeskPhone;
@@ -413,6 +426,7 @@ export async function answerGuestMessage(message, { history = [], channel = "web
     return finalizeGuestAnswer(composed?.answer || acknowledgementFallback(language), { message: trimmed, history, channel });
   }
   grounding = withDatedBookingContext(grounding, trimmed, temporalContext);
+  const familyBathroom = familyBathroomReply(trimmed, language, grounding);
   if (requiresUnknownInformationReply(trimmed, grounding)) {
     return finalizeGuestAnswer(unknownInformationReply(trimmed), { message: trimmed, history, channel });
   }
@@ -439,7 +453,7 @@ export async function answerGuestMessage(message, { history = [], channel = "web
     const presented = await composeGroundedPresentation({ message: trimmed, history, channel, grounding, draft: groundedHospitalityAnswer, env, request, logger });
     return finalizeGuestAnswer(presented, { message: trimmed, history, channel });
   }
-  const directAnswer = breakfastArrivalReply(trimmed, grounding) || parkingReply(grounding) || frontDeskContactReply(trimmed) || sensitiveSituationReply(trimmed) || availabilityReply(trimmed) || specialRequestReply(trimmed) || informationalReply(trimmed);
+  const directAnswer = familyBathroom || breakfastArrivalReply(trimmed, grounding) || parkingReply(grounding) || frontDeskContactReply(trimmed) || sensitiveSituationReply(trimmed) || availabilityReply(trimmed) || specialRequestReply(trimmed) || informationalReply(trimmed);
   if (directAnswer) return finalizeGuestAnswer(directAnswer, { message: trimmed, history, channel });
 
   const payload = responsesPayload(trimmed, history, channel, temporalContext, grounding, env);
