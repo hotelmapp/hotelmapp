@@ -163,3 +163,26 @@ test("LINE adapter contains no duplicated hotel knowledge or booking logic", asy
   assert.doesNotMatch(source, /08:00|NT\$150|book-directonline|checkInDate|childPrice/u);
   assert.match(source, /answerGuestMessage/);
 });
+
+test("replies to LINE photo and map requests with native image messages and matching captions", async () => {
+  for (const [text, file, caption] of [
+    ["有早餐的照片嗎？", "breakfast-menu.jpg", /早餐展示菜單/u],
+    ["有停車場的地圖嗎？", "parking-map.png", /青海路全國電子逢甲店隔壁/u]
+  ]) {
+    const event = { type: "message", replyToken: "reply", message: { type: "text", text } };
+    const result = await processLineEvent(event, {
+      env: { VERCEL_PROJECT_PRODUCTION_URL: "concierge.example.com", VERCEL_URL: "preview.example.com" },
+      answer: () => assert.fail("explicit media requests should use confirmed captions"),
+      fetchImpl: async (_url, options) => {
+        const { messages } = JSON.parse(options.body);
+        assert.equal(messages.length, 2);
+        assert.match(messages[0].text, caption);
+        assert.equal(messages[1].type, "image");
+        assert.equal(messages[1].originalContentUrl, `https://concierge.example.com/guest-images/${file}`);
+        assert.match(messages[1].previewImageUrl, /^https:\/\/concierge\.example\.com\/guest-images\/.*-preview\.jpg$/u);
+        return new Response("{}");
+      }
+    });
+    assert.equal(result.outcome, "replied");
+  }
+});
