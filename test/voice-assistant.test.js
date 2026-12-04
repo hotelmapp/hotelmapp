@@ -8,7 +8,8 @@ test("supports the four guest languages", () => {
   assert.equal(languageFromText("What time is breakfast?"), "en");
   assert.equal(languageFromText("朝食は何時ですか？"), "ja");
   assert.equal(languageFromText("조식은 몇 시예요?"), "ko");
-  assert.match(voiceInstructions(), /繁體中文、English、日本語或한국어/);
+  assert.match(voiceInstructions(), /台灣華語（繁體中文）、English、日本語或한국어/);
+  assert.match(voiceInstructions(), /客人明確轉用另一種語言或要求切換時跟著切換，不因夾一句外文或品牌名稱就換語言/);
 });
 
 test("selected voice controls the server-side realtime neural voice", () => {
@@ -39,14 +40,65 @@ test("realtime session keeps context and uses semantic VAD interruption", () => 
   assert.match(session.instructions, /整個 session 的對話歷史/);
   assert.match(session.instructions, /那小朋友呢/);
   assert.equal(session.audio.input.turn_detection.type, "semantic_vad");
-  assert.equal(session.audio.input.turn_detection.eagerness, "high");
+  assert.equal(session.audio.input.turn_detection.eagerness, "medium");
   assert.equal(session.audio.input.turn_detection.create_response, true);
   assert.equal(session.audio.input.turn_detection.interrupt_response, true);
   assert.match(session.instructions, /愉快、爽朗、坦率、親切/);
   assert.match(session.instructions, /客服 IVR、主播、朗讀機或 TTS/);
-  assert.match(session.instructions, /好的.*可以.*沒問題.*嗯，我幫您確認一下/);
-  assert.match(session.instructions, /不要重述客人的問題/);
+  assert.match(session.instructions, /不重述客人的問題/);
   assert.match(session.instructions, /不要朗讀網址、URL、畫面文字/);
+});
+
+test("uses the updated speech model by default and honors a deployment override", () => {
+  const key = "OPENAI_REALTIME_MODEL";
+  const original = process.env[key];
+  try {
+    delete process.env[key];
+    const { session } = realtimeSession("cedar");
+    assert.equal(session.model, "gpt-realtime-2.1");
+    assert.deepEqual(session.reasoning, { effort: "low" });
+    assert.equal(session.audio.output.voice, "cedar");
+    assert.equal(session.tools[0].name, "handoff_to_front_desk");
+
+    process.env[key] = " gpt-realtime-1.5 ";
+    const overridden = realtimeSession("marin").session;
+    assert.equal(overridden.model, "gpt-realtime-1.5");
+    assert.equal(Object.hasOwn(overridden, "reasoning"), false);
+  } finally {
+    if (original === undefined) delete process.env[key];
+    else process.env[key] = original;
+  }
+});
+
+test("voice delivery varies by situation without changing facts or acknowledgement routing", () => {
+  const { instructions } = realtimeSession("cedar").session;
+  assert.match(instructions, /對一個人說話的音量和自然起伏.*遇到故障時.*語氣沉穩/);
+  assert.match(instructions, /自然重音.*語速隨句意微調.*時間、金額、日期和地址才放慢/);
+  assert.match(instructions, /留一小拍.*不要每字等速/);
+  assert.match(instructions, /問候只在開場說一次/);
+  assert.match(instructions, /不湊足固定句數.*客人聽懂了就自然停下/);
+  assert.match(instructions, /視情境使用，不固定加在句尾/);
+  assert.match(instructions, /沒有進行中的轉接流程時，單純的「好」、「謝謝」.*不當成新需求或操作授權/);
+  assert.match(instructions, /不得改變已確認的事實或限制/);
+  assert.match(instructions, /每一則後續旅客回覆也都要原文呼叫同一工具/);
+});
+
+test("voice handoff changes delivery only and preserves the server result verbatim", async () => {
+  for (const delivered of [false, true]) {
+    const sent = [];
+    const message = "可以，幫我送出。";
+    const answer = delivered ? "已送出留言，請等候櫃檯聯繫。" : "不好意思，目前還沒送出留言。";
+    const session = new RealtimeVoiceSession({ fetchImpl: async (url, options) => {
+      assert.equal(url, "/api/handoff");
+      assert.equal(JSON.parse(options.body).message, message);
+      return { ok: true, json: async () => ({ delivered, answer }) };
+    } });
+    session.channel = { readyState: "open", send: value => sent.push(JSON.parse(value)) };
+    await session.runHandoffTool({ call_id: "call_1", arguments: JSON.stringify({ message }) });
+    assert.deepEqual(JSON.parse(sent[0].item.output), { delivered, answer });
+    assert.match(sent[1].response.instructions, /verbatim at a calm, caring pace/);
+    assert.match(sent[1].response.instructions, /change or embellish the reported delivery status/);
+  }
 });
 
 test("speech-start relies on semantic VAD cancellation and clears buffered audio", () => {
@@ -188,7 +240,8 @@ test("mute, AI speaking, greeting, and end-session cleanup work without TTS", ()
   assert.deepEqual(sent.slice(-2).map(item => item.type), ["response.cancel", "output_audio_buffer.clear"]);
   assert.equal(greetingEvent().type, "response.create");
   assert.deepEqual(greetingEvent().response.output_modalities, ["audio"]);
-  assert.match(greetingEvent().response.instructions, /主動問候.*希堤微旅 AI 智慧櫃台/);
+  assert.match(greetingEvent().response.instructions, /只在開場.*希堤微旅的 AI 小幫手.*說完就停，讓旅客先開口.*不重複開場/);
+  assert.match(greetingEvent().response.instructions, /不補功能介紹、制式問句或第二句問候/);
 });
 
 test("successful Chromium-style WebRTC flow reaches listening and requests native audio greeting", async () => {
