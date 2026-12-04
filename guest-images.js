@@ -1,9 +1,9 @@
 const guestImages = [
   {
-    match: /停車|車位|停哪|parking|\bpark(?: my| the| a)? car\b|駐車|주차/iu,
+    match: /停車|車位|停哪|智[慧惠]街|parking|\bpark(?: my| the| a)? car\b|駐車|주차/iu,
     file: "/guest-images/parking-map.png",
     label: "停車場地圖 / Parking map",
-    caption: "配合停車場在青海路全國電子逢甲店隔壁。 / Partner parking is next to All Nation Electronics Fengjia on Qinghai Road."
+    caption: "優先推薦下方 P：青海路全國電子逢甲店隔壁。上方 P：智惠街配合停車場。 / Recommended: Qinghai Road next to All Nation Electronics Fengjia (lower P). Partner alternative: Zhihui Street (upper P)."
   },
   {
     match: /早餐|早午餐|breakfast|brunch|朝食|조식/iu,

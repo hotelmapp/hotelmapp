@@ -3,7 +3,7 @@ import { bookingDatesFromText } from "../stay-dates.js";
 
 const TOPIC_PATTERNS = Object.freeze({
   breakfast: /早餐|早午餐|餐點|菜色|咖啡|素食|breakfast|brunch|朝食|조식/iu,
-  parking: /停車|車位|停哪|停好|車牌|車號|parking|駐車|주차/iu,
+  parking: /停車|車位|智[慧惠]街|停哪|停好|車牌|車號|parking|駐車|주차/iu,
   subsidy: /國旅(?:補助|獎助)|旅遊補助|住宿補助|補助|住宿獎助|平日住宿活動|政府活動|生日券|壽星券|Taiwan\s*PASS|台灣\s*PASS|住宿券|subsidy|accommodation voucher/iu,
   booking: /有房(?:間)?|空房|房況|房價|訂房|預訂(?:房間|住宿)?|(?:直接|這邊|這裡|透過|跟|向).{0,12}(?:飯店|櫃台|櫃檯|LINE).{0,8}(?:訂|預訂)|(?:飯店|櫃台|櫃檯|LINE).{0,8}(?:訂|預訂)|book(?:ing)?|availab|空室|予約|예약/iu,
   wifi: /wi[\s‐‑‒–—-]?fi|無線網路|網路密碼|網路連線|인터넷|와이파이|ワイファイ/iu,
@@ -71,7 +71,7 @@ export function resolveConversationTopic(message, history = [], storedTopic = nu
 const PARKING_INTENT_PATTERNS = Object.freeze({
   parking_problem: /無法進出|不能進出|出不去|進不去|柵欄|故障|異常|problem|stuck/iu,
   parking_fee: /收費|費用|多少錢|免費|第\s*2\s*台|第二台|兩台|兩部|fee|cost|charge|free/iu,
-  parking_partner_location: /(?:(?:配合|特約|合作)(?:的)?(?:停車場|車位)|門口.{0,12}(?:滿|沒位).{0,12}(?:停車場|停哪)).{0,24}(?:哪(?:邊|裡|個)|位置|地址|怎麼走|導航)|(?:哪(?:邊|裡)|位置|地址|怎麼走|導航).{0,24}(?:配合|特約|合作)(?:的)?(?:停車場|車位)|partner\s+parking|overflow\s+parking/iu,
+  parking_partner_location: /智[慧惠]街|(?:(?:配合|特約|合作)(?:的)?(?:停車場|車位)|門口.{0,12}(?:滿|沒位).{0,12}(?:停車場|停哪)).{0,24}(?:哪(?:邊|裡|個)|位置|地址|怎麼走|導航)|(?:哪(?:邊|裡)|位置|地址|怎麼走|導航).{0,24}(?:配合|特約|合作)(?:的)?(?:停車場|車位)|partner\s+parking|overflow\s+parking/iu,
   parking_location: /停哪|哪裡停|停車位置|位置在哪|where.{0,8}park|駐車場.*どこ|어디.*주차/iu,
   parking_process: /停好|停妥|車牌|車號|折抵|怎麼辦|如何辦理|process/iu,
   parking_reservation: /預約|預訂|預留|保留|先登記|(?:停車位|車位).{0,6}留|留.{0,6}(?:停車位|車位)|reserve|reservation/iu,
@@ -152,7 +152,7 @@ export function factsForTopic(topic, intent = null, requestContext = null) {
     const subsets = {
       parking_availability: { hotelSpaces: parking.hotelSpaces, hotelSpacesLocation: parking.hotelSpacesLocation, overflowRule: parking.overflowRule, alternatives: parking.alternatives },
       parking_fee: { feeRule: parking.rules[1], freeCarsPerRoom: parking.freeCarsPerRoom, additionalCarFee: parking.additionalCarFee },
-      parking_partner_location: { hotelSpaces: parking.hotelSpaces, hotelSpacesLocation: parking.hotelSpacesLocation, partnerLots: parking.partnerLots, processRule: parking.rules[0] },
+      parking_partner_location: { partnerRecommendation: parking.partnerRecommendation, hotelSpaces: parking.hotelSpaces, hotelSpacesLocation: parking.hotelSpacesLocation, partnerLots: parking.partnerLots, processRule: parking.rules[0] },
       parking_location: { hotelSpaces: parking.hotelSpaces, hotelSpacesLocation: parking.hotelSpacesLocation, overflowRule: parking.overflowRule, alternatives: parking.alternatives, partnerLots: parking.partnerLots },
       parking_process: { processRule: parking.rules[0] },
       parking_reservation: { reservationPolicy: parking.reservationPolicy },
