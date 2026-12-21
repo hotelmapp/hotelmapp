@@ -67,6 +67,31 @@ test('Precise answers for prices, children, time, parking, room, custom FAQ and 
  assert.deepEqual(approvedMatches('早餐', {topic:'complaint'},list),[]);
  assert.deepEqual(approvedMatches('早餐', {topic:'acknowledgement'},list),[]);
 });
+test('Parking duration uses the released window even if a guest omits the word for car',()=>{
+ const available=[...list,make("cars","停車","測試車輛計費"),make("stay","入住","測試退房時間")];
+ for(const msg of [
+   '退房後還能免費停到幾點？','退房后还能免费停到几点？','退房後可以停多久？',
+   '退房當天最多可以停到幾點？','退房那天可以停到下午一點嗎？','退房了車可以停到幾點？',
+   '全國電子逢甲店旁的特約停車場退房後最多可以停到幾點？','退房當天智惠街停車場可以停到幾點？',
+   '退房後可以停到下午兩點嗎？','能停到下午兩點嗎？',
+   '車子可以停放至何時？','免費停車到幾點？','最晚能停到幾點？','請問智惠街能停到何時？',
+   '最多可以停到幾點？','全國電子旁可以停到幾點？','退房後免費最晚可以停到當天下午兩點嗎？',
+   '全國電子那一場最晚幾點要離場？','智惠街停車場最晚幾點要離場？','免費停車最晚可以到幾點？'
+ ]){
+   const matches=approvedMatches(msg,{topic:'check_out'},available);
+   assert.equal(matches[0]?.id,'time',msg);
+   assert.ok(!matches.some(r=>r.id==='cars'),msg);
+ }
+ assert.deepEqual(approvedMatches('退房時間是幾點？',{topic:'check_out'},available).map(r=>r.id),['stay']);
+ assert.deepEqual(approvedMatches('第二台車停車費多少？',{topic:'parking'},available).map(r=>r.id),['cars']);
+ for(const msg of ['早餐服務暫停到幾點？','電梯維修要停多久？','退房後行李能寄放到幾點？','退房後還能免費停到幾點？請幫我轉人工','停車場柵欄故障，可以停到幾點？']){
+   assert.ok(!approvedMatches(msg,{},available).some(r=>r.id==='time'),msg);
+ }
+ const question='退房後還能免費停到幾點？';
+ assert.deepEqual(approvedMatches(question,{topic:'check_out'},available).map(r=>r.id),['time']);
+ assert.deepEqual(approvedMatches(question,{semanticRoute:{clarificationNeeded:true}},available),[]);
+ assert.deepEqual(approvedMatches(question,{topic:'check_out'},available.filter(r=>r.id!=='time')).map(r=>r.id),['stay']);
+});
 test('New voice sessions receive current public facts without changing the baseline session or tools',()=>{
  const start=realtimeSession('marin').session.instructions;
  const next=realtimeSession('marin',list).session.instructions;
@@ -87,6 +112,11 @@ test('Web, LINE and Messenger use the same released price with no outbound model
  assert.equal(count,1);
  const mixed=await answerGuestMessage('請問早餐多少錢，另外可以停到隔天幾點？',{channel:'web',env,grounding:{topic:'multi',groundings:[{topic:'breakfast'},{topic:'parking'}]}});
  assert.match(mixed,/178/);assert.match(mixed,/13:39/);
+ for(const channel of ['web','line','messenger']){
+   const response=await answerGuestMessage('退房後還能免費停到幾點？',{channel,env});
+   assert.match(response,/13:39/,channel);
+   assert.doesNotMatch(response,/11:00|未確認|無法確認/,channel);
+ }
 });
 test('Official booking date logic and restricted requests remain on their original path',()=>{
  const oldFlow=[make('website','訂房與付款','test'),make('stay','入住','test'),example];

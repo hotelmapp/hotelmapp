@@ -329,6 +329,18 @@ const routeIds = {
 };
 const meal=new Set(["breakfast","extra","menu","brunch","vegetarian","preorder"]);
 const transport=new Set(["reserve","cars","time","lot","parking-alt"]);
+const checkoutContext=/退房(?:後|之後|以後|當天|當日|那天|那日|了)/;
+// A guest can ask how long they may park without saying 停車. Avoid
+// interpreting an interruption to a hotel service as a parking question.
+function asksParkingLimit(q) {
+  if (/暫停|暂停|維修|停電|停水|進出異常|無法出場|柵欄|故障/.test(q)) return false;
+  const lot=/停車|車位|車子|停放|智[惠慧]街|全國電子/.test(q);
+  if (lot && /幾點.{0,4}離場|離場.{0,4}幾點|最晚離場|停車(?:最晚)?(?:可以|能)?到幾點/.test(q)) return true;
+  const implied=checkoutContext.test(q) || /免費停/.test(q) ||
+    /^(?:請問|想請問|請問一下)?(?:最晚|最多|還|還能)?(?:可以|能|可)?停/.test(q);
+  return (lot || implied) &&
+    /停(?:車|放)?(?:(?:到|至)(?:幾點|何時|幾時|什麼時候|甚麼時候|當天|隔天|隔日|翌日|明天|中午|下午|上午|晚上|[0-9])|多久|幾個?小時)/.test(q);
+}
 export function approvedMatches(message, grounding, list) {
   if (!list.length || grounding?.semanticRoute?.clarificationNeeded ||
       ["complaint","acknowledgement"].includes(grounding?.topic))return [];
@@ -342,8 +354,11 @@ export function approvedMatches(message, grounding, list) {
   const items=grounding?.groundings||[grounding||{}];
   const raw=findRules({rules:list},message);
   const isMeal=/早[餐飯]|breakfast|朝食|조식/.test(q)||items.some(g=>g.topic==='breakfast');
-  const isParking=/停車|車位|parking|駐車|주차/.test(q)||items.some(g=>g.topic==='parking');
+  const parkingLimit=!!find('time') && asksParkingLimit(q);
+  const afterCheckout=parkingLimit && checkoutContext.test(q) && !/幾點退房|退房時間/.test(q);
+  const isParking=parkingLimit||/停車|車位|parking|駐車|주차/.test(q)||items.some(g=>g.topic==='parking');
   for (const r of raw) {
+    if (afterCheckout && r.id==='stay') continue;
     if (r.id==="website" && (grounding?.bookingDates||/\d{1,2}[月/.-]\d{1,2}/.test(q)))continue;
     if (r.id==="stay" && /晚到|自助|晚上|夜間|延後|延遲|提早|提前|early|late/.test(q))continue;
     if (r.id==="contact" && /停車場|停車客服/.test(q))continue;
@@ -361,7 +376,7 @@ export function approvedMatches(message, grounding, list) {
   }
   if(isParking&&!/進出異常|無法出場|柵欄|故障/.test(q)){
     const parking=items.find(g=>g.topic==='parking');
-    const id=/折抵|停到|可停多久|隔日|隔天|跨場|交替|時段|untilwhen|validuntil/.test(q)?'time':
+    const id=parkingLimit||/折抵|停到|可停多久|隔日|隔天|跨場|交替|時段|untilwhen|validuntil/.test(q)?'time':
       /智[惠慧]街/.test(q)?'parking-alt':
       /第二|兩臺|兩台|二臺|二台|2台|費用|收費|車號|免費|停車費|freeparking|fee|secondcar|料金/.test(q)?'cars':
       /哪裡|位置|地圖|特約|parkinglot|where/.test(q)?'lot':
@@ -369,6 +384,7 @@ export function approvedMatches(message, grounding, list) {
     add(find(id));
   }
   for(const g of items) {
+    if(afterCheckout && g.topic==='check_out')continue;
     if(['parking','breakfast','booking'].includes(g.topic))continue;
     if(g.topic==='subsidy'&&/date_applicability|third_night|eligibility/.test(g.intent)) {
       for (const id of match.keys()) if(id.startsWith('aid-'))match.delete(id);
