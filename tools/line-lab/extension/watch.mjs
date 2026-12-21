@@ -1,4 +1,14 @@
 import {queue} from './core.mjs';
+// This text shape is not evidence of sender or delivery. Only call after both checks.
+export function bubbleText(row){
+  const boxes=row.querySelectorAll('.chat-item-text');
+  if(boxes.length!==1)return null;
+  const box=boxes[0],span=box.firstElementChild;
+  if(!box.matches('.chat-main > .chat-item.baloon > .chat-item-text.user-select-text[data-copy-target]')||
+     box.childNodes.length!==1||!span||span.tagName!=='SPAN'||span.childElementCount||
+     !span.getClientRects().length||span.textContent!==span.innerText)return null;
+  return span.innerText;
+}
 // A profile must describe an unambiguous conversation and a server-confirmed
 // staff row. Unclassified/right-aligned bubbles alone are never sufficient.
 export function watch(doc,profile,update,Observer=MutationObserver){
@@ -36,9 +46,14 @@ export function watch(doc,profile,update,Observer=MutationObserver){
         if(!fresh.has(row)||row.parentElement!==log)continue;
         if(row.matches(profile.failed)){cancel();return}
         if(!row.matches(profile.confirmed))continue;
-        const body=unique(row,profile.body);
-        if(!body||body.childElementCount||!body.getClientRects().length)continue;
-        const value=body.innerText;
+        let value;
+        if(profile.readText)value=profile.readText(row);
+        else {
+          const body=unique(row,profile.body);
+          if(!body||body.childElementCount||!body.getClientRects().length)continue;
+          value=body.innerText;
+        }
+        if(typeof value!=='string'){cancel();return}
         const accepted=q.accept(value);cancel();if(accepted)update(q.snapshot());return
       }
     }

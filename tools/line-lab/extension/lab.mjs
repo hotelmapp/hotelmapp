@@ -1,7 +1,7 @@
-import {watch} from './watch.mjs';
+import {watch,bubbleText} from './watch.mjs';
 const el=id=>document.getElementById(id);
 const profile={room:'#room',editor:'#editor',send:'#send',log:'#log',row:'.bubble',
-  confirmed:'.bubble[data-author="staff"][data-state="sent"]',failed:'[data-state="failed"]',body:'.text'};
+  confirmed:'.bubble[data-author="staff"][data-state="sent"]',failed:'[data-state="failed"]',readText:bubbleText};
 const session=watch(document,profile,keys=>{
   el('total').textContent=keys.length;
   document.querySelector('ul').replaceChildren(...keys.map(k=>{
@@ -18,7 +18,11 @@ el('send').onclick=()=>{
   row.className='bubble';body.className='text';body.textContent=el('editor').value;
   row.dataset.author=['guest','bot'].includes(mode)?mode:'staff';
   row.dataset.state='pending';
-  row.append(el('mode').selectedOptions[0].textContent+' · ',body);
+  const main=document.createElement('div'),item=document.createElement('div'),box=document.createElement('div');
+  main.className='chat-main';item.className='chat-item baloon';
+  box.className='chat-item-text user-select-text';box.dataset.copyTarget='';
+  box.append(body);item.append(box);main.append(item);
+  row.append(el('mode').selectedOptions[0].textContent+' · ',main);
   el('log').append(row);
   setTimeout(()=>{row.dataset.state=['failed','pending'].includes(mode)?mode:'sent'},50);
 };

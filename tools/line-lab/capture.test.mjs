@@ -84,3 +84,13 @@ test('outgoing read receipt alone cannot prove staff origin',()=>{
  const f=fixture();f.nodes.input.value=b;f.click();
  f.add('read',b);assert.deepEqual(f.get(),[]);
 });
+import {bubbleText} from './extension/watch.mjs';
+function shape({preview=false,count=1,children=1,visible=true,nested=0}={}){
+ const span={innerText:b,textContent:b,tagName:'SPAN',childElementCount:nested,getClientRects:()=>visible?[1]:[]};
+ const box={firstElementChild:span,childNodes:{length:children},matches:s=>!preview&&s.includes('.chat-item.baloon')&&s.includes('[data-copy-target]')};
+ return {querySelectorAll:s=>s==='.chat-item-text'?Array(count).fill(box):[]};
+}
+test('one visible plain text bubble',()=>assert.equal(bubbleText(shape()),b));
+for(const opts of [{preview:true},{count:2},{count:0},{children:2},{visible:false},{nested:1}]){
+ test('reject ambiguous text shape '+JSON.stringify(opts),()=>assert.equal(bubbleText(shape(opts)),null));
+}
