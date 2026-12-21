@@ -13,19 +13,19 @@ test('timeout and one-time intent',()=>{
  q.arm(a);assert.ok(q.accept(a));assert.equal(q.accept(a),false);q.arm(a);assert.equal(q.accept(a),false);
  assert.deepEqual(q.snapshot(),['extra:150']);q.clear();assert.deepEqual(q.snapshot(),[]);
 });
-function fixture(){
+function fixture(enterOnly=false){
  const events={},log={},input={value:a},send={contains:t=>t===send,getAttribute:()=>null},nodes={input,send,log};
  const room={querySelectorAll:s=>[nodes[s]]};
- const doc={querySelectorAll:()=>[room],addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
+ const doc={defaultView:{navigation:{currentEntry:{key:"test-a"}}},querySelectorAll:()=>[room],addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
  let emit,saved=[];
  class Observer{constructor(f){emit=f}observe(){}takeRecords(){}disconnect(){}}
- const session=watch(doc,{room:'room',editor:'input',send:'send',log:'log',row:'row',confirmed:'sent',failed:'failed',body:'body'},s=>saved=s,Observer);
+ const session=watch(doc,{room:'room',editor:'input',send:enterOnly?null:'send',log:'log',row:'row',confirmed:'sent',failed:'failed',body:'body'},s=>saved=s,Observer);
  const add=(status='pending',txt=a)=>{
    const r={nodeType:1,parentElement:log,status,matches:s=>s==='row'||s===r.status,
      querySelectorAll:()=>[{innerText:txt,childElementCount:0,getClientRects:()=>[1]}]};
    emit([{target:log,addedNodes:[r]}]);return state=>{r.status=state;emit([{target:r,addedNodes:[]}])};
  };
- return {session,events,nodes,add,click:(isTrusted=true)=>events.click({type:'click',target:send,isTrusted}),
+ return {doc,session,events,nodes,add,click:(isTrusted=true)=>events.click({type:'click',target:send,isTrusted}),
  enter:(opts={})=>events.keydown({type:'keydown',target:input,key:'Enter',isTrusted:true,...opts}),get:()=>saved};
 }
 for(const state of ['guest','bot','failed','draft','pending','note','unknown'])
@@ -49,4 +49,19 @@ test('no site access, no network or storage permissions',()=>{
  const m=JSON.parse(readFileSync(new URL('./extension/manifest.json',import.meta.url)));
  assert.equal(m.manifest_version,3);for(const k of ['permissions','host_permissions','content_scripts','background'])assert.ok(!(k in m));
  assert.match(m.content_security_policy.extension_pages,/connect-src 'none'/);
+});
+test('Enter-only layout without a submit button',()=>{
+ const f=fixture(true);f.enter();f.add('sent');assert.deepEqual(f.get(),['extra:150']);
+});
+test('Shift+Enter cancels stale intent in Enter-only layout',()=>{
+ const f=fixture(true);f.enter();f.enter({shiftKey:true});f.add('sent');assert.deepEqual(f.get(),[]);
+});
+test('same DOM but route changed between intent and confirmation',()=>{
+ const f=fixture(true);f.enter();const ack=f.add();f.doc.defaultView.navigation.currentEntry.key='test-b';ack('sent');assert.deepEqual(f.get(),[]);
+});
+test('AI label cannot qualify even when rendered as an outgoing row',()=>{
+ for(const tag of ['【AI 小幫手】','【AI小幫手】','【ＡＩ 小幫手】']){
+  const f=fixture(true);f.enter();f.add('sent',tag+'\n'+a);assert.deepEqual(f.get(),[]);
+  assert.equal(parse(tag+a),null);
+ }
 });

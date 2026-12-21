@@ -4,21 +4,22 @@ import {queue} from './core.mjs';
 export function watch(doc,profile,update,Observer=MutationObserver){
   const q=queue();
   const unique=(root,sel)=>{const list=root.querySelectorAll(sel);return list.length===1?list[0]:null};
+  const initialRoute=doc.defaultView?.navigation?.currentEntry?.key;
   const room=unique(doc,profile.room);
   if(!room)return null;
-  const input=unique(room,profile.editor),send=unique(room,profile.send),log=unique(room,profile.log);
-  if(!input||!send||!log)return null;
-  const current=()=>unique(doc,profile.room)===room&&unique(room,profile.editor)===input&&
-    unique(room,profile.send)===send&&unique(room,profile.log)===log;
+  const input=unique(room,profile.editor),send=profile.send?unique(room,profile.send):null,log=unique(room,profile.log);
+  if(!input||(profile.send&&!send)||!log)return null;
+  const current=()=>doc.defaultView?.navigation?.currentEntry?.key===initialRoute&&unique(doc,profile.room)===room&&unique(room,profile.editor)===input&&
+    (!profile.send||unique(room,profile.send)===send)&&unique(room,profile.log)===log;
   let armed=false;
   const cancel=()=>{armed=false;q.cancel()};
   const handle=e=>{
     if(!e.isTrusted||!current())return cancel();
     if(e.type==='keydown'){
       if(e.target!==input||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.isComposing||e.keyCode===229)return;
-    }else if(!send.contains(e.target))return;
+    }else if(!send?.contains(e.target))return;
     cancel();
-    if(send.disabled||send.getAttribute('aria-disabled')==='true')return;
+    if(send?.disabled||send?.getAttribute('aria-disabled')==='true')return;
     observer.takeRecords();
     q.arm(input.value??input.innerText);
     armed=true;
@@ -43,7 +44,7 @@ export function watch(doc,profile,update,Observer=MutationObserver){
     }
   });
   const start=e=>{cancel();fresh=new WeakSet();handle(e)};
-  const click=e=>{if(send.contains(e.target))start(e);else cancel()};
+  const click=e=>{if(send?.contains(e.target))start(e);else cancel()};
   const key=e=>{if(e.target===input&&e.key==='Enter')start(e)};
   observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true});
   doc.addEventListener('click',click,true);
