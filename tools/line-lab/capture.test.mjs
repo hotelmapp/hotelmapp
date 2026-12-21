@@ -13,20 +13,22 @@ test('timeout and one-time intent',()=>{
  q.arm(a);assert.ok(q.accept(a));assert.equal(q.accept(a),false);q.arm(a);assert.equal(q.accept(a),false);
  assert.deepEqual(q.snapshot(),['extra:150']);q.clear();assert.deepEqual(q.snapshot(),[]);
 });
-function fixture(enterOnly=false){
+function fixture(enterOnly=false,shadow=false){
  const events={},log={},input={value:a},send={contains:t=>t===send,getAttribute:()=>null},nodes={input,send,log};
+ const fields=[input];
+ if(shadow)nodes.input={shadowRoot:{querySelectorAll:s=>s==='textarea.input[part~="input"]'?fields:[]}};
  const room={querySelectorAll:s=>[nodes[s]]};
  const doc={defaultView:{navigation:{currentEntry:{key:"test-a"}}},querySelectorAll:()=>[room],addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
  let emit,saved=[];
  class Observer{constructor(f){emit=f}observe(){}takeRecords(){}disconnect(){}}
- const session=watch(doc,{room:'room',editor:'input',send:enterOnly?null:'send',log:'log',row:'row',confirmed:'sent',failed:'failed',body:'body'},s=>saved=s,Observer);
+ const session=watch(doc,{shadowEditor:shadow,room:'room',editor:'input',send:enterOnly?null:'send',log:'log',row:'row',confirmed:'sent',failed:'failed',body:'body'},s=>saved=s,Observer);
  const add=(status='pending',txt=a)=>{
    const r={nodeType:1,parentElement:log,status,matches:s=>s==='row'||s===r.status,
      querySelectorAll:()=>[{innerText:txt,childElementCount:0,getClientRects:()=>[1]}]};
    emit([{target:log,addedNodes:[r]}]);return state=>{r.status=state;emit([{target:r,addedNodes:[]}])};
  };
- return {doc,session,events,nodes,add,click:(isTrusted=true)=>events.click({type:'click',target:send,isTrusted}),
- enter:(opts={})=>events.keydown({type:'keydown',target:input,key:'Enter',isTrusted:true,...opts}),get:()=>saved};
+ return {doc,session,events,nodes,fields,add,click:(isTrusted=true)=>events.click({type:'click',target:send,isTrusted}),
+ enter:(opts={})=>events.keydown({type:'keydown',target:nodes.input,composedPath:()=>[input,nodes.input],key:'Enter',isTrusted:true,...opts}),get:()=>saved};
 }
 for(const state of ['guest','bot','failed','draft','pending','note','unknown'])
  test('ignore '+state,()=>{const f=fixture();f.click();f.add(state);assert.deepEqual(f.get(),[])});
@@ -93,4 +95,26 @@ function shape({preview=false,count=1,children=1,visible=true,nested=0}={}){
 test('one visible plain text bubble',()=>assert.equal(bubbleText(shape()),b));
 for(const opts of [{preview:true},{count:2},{count:0},{children:2},{visible:false},{nested:1}]){
  test('reject ambiguous text shape '+JSON.stringify(opts),()=>assert.equal(bubbleText(shape(opts)),null));
+}
+test('open shadow editor: retargeted Enter requires a confirmed reply',()=>{
+ const f=fixture(false,true);f.enter();const ack=f.add();assert.deepEqual(f.get(),[]);
+ ack('sent');assert.deepEqual(f.get(),['extra:150']);
+});
+test('open shadow editor: send button uses inner field',()=>{
+ const f=fixture(false,true);f.fields[0].value=b;f.click();f.add('sent',b);
+ assert.deepEqual(f.get(),['cars:200']);
+});
+for(const [label,opts] of Object.entries({ime:{isComposing:true},legacyIME:{keyCode:229},newline:{shiftKey:true},other:{composedPath:()=>[{}]},synthetic:{isTrusted:false}})){
+ test('shadow editor ignores '+label,()=>{
+  const f=fixture(false,true);f.enter(opts);f.add('sent');assert.deepEqual(f.get(),[]);
+ });
+}
+for(const what of ['closed','replaced','ambiguous']){
+ test('stop pending capture when shadow editor is '+what,()=>{
+  const f=fixture(false,true);f.enter();
+  if(what==='closed')f.nodes.input.shadowRoot=null;
+  if(what==='replaced')f.fields[0]={value:a};
+  if(what==='ambiguous')f.fields.push({value:a});
+  f.add('sent');assert.deepEqual(f.get(),[]);
+ });
 }

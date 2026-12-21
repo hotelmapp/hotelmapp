@@ -24,6 +24,28 @@ async function check(channel){
   await send('staff',1,2);await send('staff',2,3);await send('staff',3,4);
   assert.match(await page.textContent('ul'),/請核對/);
   await page.click('#clear');assert.equal(await page.textContent('#total'),'0');
+  // Exercise the browser's actual event retargeting using an offline test element.
+  await page.evaluate(async()=>{
+    const {watch}=await import('./watch.mjs');
+    document.body.innerHTML='<main><textarea-ex id="editor"></textarea-ex><div id="log"></div><output>0</output></main>';
+    const root=document.querySelector('#editor').attachShadow({mode:'open'});
+    root.innerHTML='<textarea part="input" class="input"></textarea>';
+    const log=document.querySelector('#log');
+    watch(document,{room:'main',editor:'textarea-ex#editor',shadowEditor:true,log:'#log',
+      row:'.row',confirmed:'.staff.sent',failed:'.failed',body:'span'},
+      facts=>document.querySelector('output').textContent=facts.join(','));
+    const field=root.querySelector('textarea');
+    field.addEventListener('keydown',e=>{
+      if(e.key!=='Enter')return;
+      const row=document.createElement('div'),body=document.createElement('span');
+      row.className='row staff sent';body.textContent=field.value;row.append(body);log.append(row);
+    });
+  });
+  const field=page.locator('textarea-ex textarea');
+  await field.fill('第二台車加收 NT$200。');await field.press('Shift+Enter');
+  assert.equal(await page.textContent('output'),'0');
+  await field.fill('第二台車加收 NT$200。');await field.press('Enter');
+  assert.equal(await page.textContent('output'),'cars:200');
   assert.deepEqual(errors,[]);console.log(channel,browser.version(),'PASS DOM only');
  }finally{await browser.close()}
 }
