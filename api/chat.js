@@ -1,3 +1,4 @@
+import learning from "../ai-core/front-desk/learning-handler.js";
 import { receiveApproved } from "../ai-core/approved-knowledge.js";
 import { KNOWLEDGE_VERSION } from "../ai-core/knowledge.js";
 import { OpenAIResponseError } from "../ai-core/response-service.js";
@@ -24,6 +25,7 @@ export default async function handler(req, res) {
     return sendError(res, 405, "Method not allowed", { source: "chat", code: "method_not_allowed" });
   }
 
+  if (req.query?.mappLearning === "1") return learning(req,res);
   if (req.query?.mappKnowledge === "1") return receiveApproved(req,res);
   const message = req.body?.message;
   if (typeof message !== "string" || !message.trim()) {
@@ -69,3 +71,4 @@ export default async function handler(req, res) {
     return sendError(res, failure.status, messages[failure.code] || messages.http_error, failure.diagnostic);
   }
 }
+

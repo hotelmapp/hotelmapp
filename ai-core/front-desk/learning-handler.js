@@ -1,6 +1,6 @@
-import { conversationStoreFromEnv } from "../ai-core/conversation/store.js";
-import { deskNamespace, validDeskId } from "../ai-core/front-desk/store.js";
-import { distinctFacts } from "../ai-core/front-desk/learning.js";
+import { conversationStoreFromEnv } from "../conversation/store.js";
+import { deskNamespace, validDeskId } from "./store.js";
+import { distinctFacts } from "./learning.js";
 const publicKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERE7RJlR+aYiBxD/y4eolYeqL2V9TKn63XDPMlA5SskNQihAsN1EipnQ3Ui8EsG2tSQoLPxQyzvMumX/H/d4q5A==';
 export const config={maxDuration:15};
 export async function verifyLearning(body,signature,now=Date.now(),keyText=publicKey){
@@ -18,7 +18,7 @@ export function createHandler({env=process.env,storeFactory=()=>conversationStor
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');
   if(req.method!=='POST'||req.headers?.origin)return res.status(403).json({ok:false});
-  if(env.MAPP_LEARNING_ENABLED!=='true'||env.FRONT_DESK_ENABLED!=='true'||env.VERCEL_ENV==='preview')return res.status(503).json({ok:false});
+  if(env.MAPP_LEARNING_ENABLED==='false'||env.FRONT_DESK_ENABLED!=='true'||env.VERCEL_ENV!=='production'||env.MAPP_KNOWLEDGE_DISABLED==='true')return res.status(503).json({ok:false});
   const m=await verify(typeof req.body==='string'?req.body:JSON.stringify(req.body),req.headers?.['x-mapp-signature'],now());
   if(!m)return res.status(403).json({ok:false});
   try{

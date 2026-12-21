@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {distinctFacts,extractStaffFacts} from '../ai-core/front-desk/learning.js';
-import {createHandler,verifyLearning} from '../api/learning.js';
+import {createHandler,verifyLearning} from '../ai-core/front-desk/learning-handler.js';
 const now=Date.parse('2026-12-21T08:00:00Z'),at=new Date(now).toISOString(),expiresAt=new Date(now+1000).toISOString();
 const t=(content,source='staff',role='assistant')=>({content,source,role,at});
 const record=turns=>({expiresAt,turns});
@@ -12,7 +12,7 @@ test('only delivered staff exact general fact; duplicates collapsed',()=>{
 test('disabled and unauthorized never access storage',async()=>{
  let reads=0;
  const res={setHeader(){},status(n){this.code=n;return this},json(v){return v}};
- for(const env of [{},{MAPP_LEARNING_ENABLED:'true',FRONT_DESK_ENABLED:'true'}]){
+ for(const env of [{},{VERCEL_ENV:'production',MAPP_LEARNING_ENABLED:'true',FRONT_DESK_ENABLED:'true'}]){
   await createHandler({env,verify:async()=>null,storeFactory:()=>{reads++;throw Error()}})({method:'POST',body:{},headers:{}},res);
   assert([403,503].includes(res.code));
  }
@@ -27,4 +27,14 @@ test('signatures scoped to learning request',async()=>{
  assert(await verifyLearning(body,sig,now,key));
  assert.equal(await verifyLearning(body,sig,now+100000,key),null);
  assert.equal(await verifyLearning(body.replace('pull','release'),sig,now,key),null);
+});
+test('read-only production pull discloses only allowlisted facts and honors kill switch',async()=>{
+ const env={VERCEL_ENV:'production',FRONT_DESK_ENABLED:'true'};
+ const id='line_'+'a'.repeat(43),calls=[];
+ const db={key:x=>'conv:'+x,command:async a=>{calls.push(a);return a[0]==='ZREVRANGE'?[id]:[JSON.stringify(record([t('private guest','user','user'),t('早餐每人150元'),t('入住時間為15:00'),t('每人250元')]))]}};
+ const handler=createHandler({env,storeFactory:()=>db,verify:async()=>({nonce:'test'}),now:()=>now});
+ const res={setHeader(){},status(n){this.code=n;return this},json(v){return v}};
+ const run=()=>handler({method:'POST',body:{},headers:{}},res);
+ const result=await run();assert.equal(result.facts.length,2);assert(!JSON.stringify(result).includes('private'));assert.deepEqual(calls.map(a=>a[0]),['ZREVRANGE','MGET']);
+ env.MAPP_LEARNING_ENABLED='false';await run();assert.equal(res.code,503);assert.equal(calls.length,2);
 });
