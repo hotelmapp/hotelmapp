@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parse,queue} from './extension/core.mjs';
+import {watch} from './extension/watch.mjs';
+const a='早餐加購每人 NT$150。',b='第二台車加收 NT$200。',c='入住時間為 15:00 起。';
+for(const [txt,value] of [[a,'extra:150'],[b,'cars:200'],[c,'stay:15:00'],['您好，加購早餐每人１５０元！','extra:150'],['最早入住時間是 9:30 起','stay:09:30']])
+  test(value+' '+txt,()=>assert.equal(parse(txt),value));
+for(const [i,txt] of [a+'訂單 TEST-001','王先生'+a,'電話 0900000000','密碼1234','房號 202','入住時間 24:00','入住時間 9:60','早餐加購 000',b+'\n'+a,'加購早餐 1000','test@example.invalid',null,'今晚特例 '+b,'早餐加購 150 元／房'].entries())
+  test('reject '+i,()=>assert.equal(parse(txt),null));
+test('timeout and one-time intent',()=>{
+ let n=1;const q=queue(()=>n);q.arm(a);n+=15000;assert.equal(q.accept(a),false);
+ q.arm(a);assert.ok(q.accept(a));assert.equal(q.accept(a),false);q.arm(a);assert.equal(q.accept(a),false);
+ assert.deepEqual(q.snapshot(),['extra:150']);q.clear();assert.deepEqual(q.snapshot(),[]);
+});
+function fixture(){
+ const events={},log={},input={value:a},send={contains:t=>t===send,getAttribute:()=>null},nodes={input,send,log};
+ const room={querySelectorAll:s=>[nodes[s]]};
+ const doc={querySelectorAll:()=>[room],addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
+ let emit,saved=[];
+ class Observer{constructor(f){emit=f}observe(){}takeRecords(){}disconnect(){}}
+ const session=watch(doc,{room:'room',editor:'input',send:'send',log:'log',row:'row',confirmed:'sent',failed:'failed',body:'body'},s=>saved=s,Observer);
+ const add=(status='pending',txt=a)=>{
+   const r={nodeType:1,parentElement:log,status,matches:s=>s==='row'||s===r.status,
+     querySelectorAll:()=>[{innerText:txt,childElementCount:0,getClientRects:()=>[1]}]};
+   emit([{target:log,addedNodes:[r]}]);return state=>{r.status=state;emit([{target:r,addedNodes:[]}])};
+ };
+ return {session,events,nodes,add,click:(isTrusted=true)=>events.click({type:'click',target:send,isTrusted}),
+ enter:(opts={})=>events.keydown({type:'keydown',target:input,key:'Enter',isTrusted:true,...opts}),get:()=>saved};
+}
+for(const state of ['guest','bot','failed','draft','pending','note','unknown'])
+ test('ignore '+state,()=>{const f=fixture();f.click();f.add(state);assert.deepEqual(f.get(),[])});
+test('send, confirm, dedupe, conflict, clear, stop',()=>{
+ const f=fixture();f.click();const ack=f.add();assert.deepEqual(f.get(),[]);ack('sent');
+ f.click();f.add('sent');assert.deepEqual(f.get(),['extra:150']);
+ f.nodes.input.value='早餐加購每人 180 元';f.enter();f.add('sent',f.nodes.input.value);
+ assert.deepEqual(f.get(),['extra:150','extra:180']);f.session.clear();assert.deepEqual(f.get(),[]);
+ f.session.stop();assert.deepEqual(f.events,{});
+});
+test('old message and synthetic action ignored',()=>{
+ const f=fixture();const old=f.add();f.click();old('sent');f.click(false);f.add('sent');assert.deepEqual(f.get(),[]);
+});
+test('room replacement cancels',()=>{const f=fixture();f.click();f.nodes.log={};f.add('sent');assert.deepEqual(f.get(),[])});
+test('mismatch, no action, IME, newline',()=>{
+ const f=fixture();f.add('sent');f.click();f.add('sent',b);f.enter({isComposing:true});f.add('sent');
+ f.enter({shiftKey:true});f.add('sent');assert.deepEqual(f.get(),[]);
+});
+test('no site access, no network or storage permissions',()=>{
+ const m=JSON.parse(readFileSync(new URL('./extension/manifest.json',import.meta.url)));
+ assert.equal(m.manifest_version,3);for(const k of ['permissions','host_permissions','content_scripts','background'])assert.ok(!(k in m));
+ assert.match(m.content_security_policy.extension_pages,/connect-src 'none'/);
+});

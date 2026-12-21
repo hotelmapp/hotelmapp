@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>希堤微旅｜擷取驗證室</title>
+<link rel="stylesheet" href="lab.css">
+<main><small>HOTEL MAPP　／　隔離測試</small><h1>真人客服擷取驗證室</h1>
+<p>只使用以下範例，沒有連接 LINE。關閉視窗即清除。</p>
+<section id="room"><label>模擬回覆<select id="editor">
+<option>早餐加購每人 NT$150。</option><option>第二台車加收 NT$200。</option>
+<option>入住時間為 15:00 起。</option><option>入住時間為 16:00 起。</option>
+<option>入住時間為 15:00 起。訂單 TEST-001</option></select></label>
+<label>模擬傳送結果<select id="mode"><option value="staff">真人已送達</option>
+<option value="guest">旅客訊息</option><option value="bot">機器人訊息</option>
+<option value="failed">傳送失敗</option><option value="pending">等待送達</option></select></label>
+<button id="send">模擬傳送</button><div id="log"></div></section>
+<h2>本機待審建議 <span id="total">0</span></h2><ul aria-live="polite"></ul>
+<button id="clear">清除測試資料</button></main><script type="module" src="lab.mjs"></script></html>

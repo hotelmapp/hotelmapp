@@ -1,0 +1,55 @@
+import {queue} from './core.mjs';
+// A profile must describe an unambiguous conversation and a server-confirmed
+// staff row. Unclassified/right-aligned bubbles alone are never sufficient.
+export function watch(doc,profile,update,Observer=MutationObserver){
+  const q=queue();
+  const unique=(root,sel)=>{const list=root.querySelectorAll(sel);return list.length===1?list[0]:null};
+  const room=unique(doc,profile.room);
+  if(!room)return null;
+  const input=unique(room,profile.editor),send=unique(room,profile.send),log=unique(room,profile.log);
+  if(!input||!send||!log)return null;
+  const current=()=>unique(doc,profile.room)===room&&unique(room,profile.editor)===input&&
+    unique(room,profile.send)===send&&unique(room,profile.log)===log;
+  let armed=false;
+  const cancel=()=>{armed=false;q.cancel()};
+  const handle=e=>{
+    if(!e.isTrusted||!current())return cancel();
+    if(e.type==='keydown'){
+      if(e.target!==input||e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.isComposing||e.keyCode===229)return;
+    }else if(!send.contains(e.target))return;
+    cancel();
+    if(send.disabled||send.getAttribute('aria-disabled')==='true')return;
+    observer.takeRecords();
+    q.arm(input.value??input.innerText);
+    armed=true;
+  };
+  let fresh=new WeakSet();
+  const observer=new Observer(records=>{
+    if(!armed||!current())return cancel();
+    for(const record of records){
+      for(const node of record.addedNodes){
+        if(node.nodeType===1&&node.parentElement===log&&node.matches(profile.row))fresh.add(node);
+      }
+      const candidates=[...record.addedNodes,record.target];
+      for(const row of candidates){
+        if(!fresh.has(row)||row.parentElement!==log)continue;
+        if(row.matches(profile.failed)){cancel();return}
+        if(!row.matches(profile.confirmed))continue;
+        const body=unique(row,profile.body);
+        if(!body||body.childElementCount||!body.getClientRects().length)continue;
+        const value=body.innerText;
+        const accepted=q.accept(value);cancel();if(accepted)update(q.snapshot());return
+      }
+    }
+  });
+  const start=e=>{cancel();fresh=new WeakSet();handle(e)};
+  const click=e=>{if(send.contains(e.target))start(e);else cancel()};
+  const key=e=>{if(e.target===input&&e.key==='Enter')start(e)};
+  observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true});
+  doc.addEventListener('click',click,true);
+  doc.addEventListener('keydown',key,true);
+  return {clear(){cancel();q.clear();update([])},stop(){
+    cancel();observer.disconnect();doc.removeEventListener('click',click,true);
+    doc.removeEventListener('keydown',key,true);q.clear()
+  }};
+}
