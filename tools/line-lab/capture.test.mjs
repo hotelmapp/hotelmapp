@@ -65,3 +65,22 @@ test('AI label cannot qualify even when rendered as an outgoing row',()=>{
   assert.equal(parse(tag+a),null);
  }
 });
+for(const action of ['click','enter']){
+ test('parking: guest then bot then staff via '+action+' yields one local fact',()=>{
+  const f=fixture();
+  f.add('guest','請問第二台車停車費多少錢？');
+  f.add('bot','【AI 小幫手】每房一台車免費，第二台車停車費是 NT$200。');
+  assert.deepEqual(f.get(),[]);
+  f.nodes.input.value=b;f[action]();
+  const ack=f.add('pending',b);
+  f.add('bot',b);
+  assert.deepEqual(f.get(),[]);
+  ack('sent');assert.deepEqual(f.get(),['cars:200']);
+  ack('read');f[action]();f.add('sent',b);
+  assert.deepEqual(f.get(),['cars:200']);
+ });
+}
+test('outgoing read receipt alone cannot prove staff origin',()=>{
+ const f=fixture();f.nodes.input.value=b;f.click();
+ f.add('read',b);assert.deepEqual(f.get(),[]);
+});
