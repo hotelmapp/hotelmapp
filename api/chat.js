@@ -1,3 +1,4 @@
+import { receiveApproved } from "../ai-core/approved-knowledge.js";
 import { KNOWLEDGE_VERSION } from "../ai-core/knowledge.js";
 import { OpenAIResponseError } from "../ai-core/response-service.js";
 import { answerGuestMessage } from "../ai-core/guest-response.js";
@@ -23,6 +24,7 @@ export default async function handler(req, res) {
     return sendError(res, 405, "Method not allowed", { source: "chat", code: "method_not_allowed" });
   }
 
+  if (req.query?.mappKnowledge === "1") return receiveApproved(req,res);
   const message = req.body?.message;
   if (typeof message !== "string" || !message.trim()) {
     return sendError(res, 400, "請輸入問題", { source: "chat", code: "invalid_message" });

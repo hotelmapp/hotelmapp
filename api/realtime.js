@@ -1,3 +1,4 @@
+import { approvedRules, voiceAmendments } from "../ai-core/approved-knowledge.js";
 import { VOICE_OPTIONS } from "../voice-assistant.js";
 import { groundedKnowledgePrompt } from "../ai-core/knowledge.js";
 import { styledInstructions } from "../ai-core/hospitality-personality.js";
@@ -49,7 +50,7 @@ ${knowledgeGroundingInstructions()}
 ${groundedKnowledgePrompt()}`;
 }
 
-export function realtimeSession(voice) {
+export function realtimeSession(voice, rules = []) {
   const selected = VOICE_OPTIONS.some(item => item.id === voice) ? voice : VOICE_OPTIONS[0].id;
   const model = process.env.OPENAI_REALTIME_MODEL?.trim() || DEFAULT_REALTIME_MODEL;
   return {
@@ -57,7 +58,7 @@ export function realtimeSession(voice) {
       type: "realtime",
       model,
       ...(REALTIME_REASONING_MODELS.has(model) ? { reasoning: { effort: "low" } } : {}),
-      instructions: voiceInstructions(),
+      instructions: voiceInstructions()+voiceAmendments(rules),
       tools: [{
         type: "function", name: "handoff_to_front_desk",
         description: "Start or continue the server-controlled front-desk handoff. Call for the first request and every later contact, cancel, or confirmation reply until the server says sent or cancelled. Always speak exactly from the returned result.",
@@ -84,7 +85,7 @@ export default async function handler(req, res) {
   try {
     const upstream = await fetch(CLIENT_SECRETS_URL, {
       method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(realtimeSession(req.body?.voice)), signal: AbortSignal.timeout(12_000)
+      body: JSON.stringify(realtimeSession(req.body?.voice, await approvedRules())), signal: AbortSignal.timeout(12_000)
     });
     const body = await upstream.json().catch(() => ({}));
     const requestId = upstream.headers?.get?.("x-request-id") || undefined;
