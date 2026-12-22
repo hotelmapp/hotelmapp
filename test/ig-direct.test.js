@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { fixture } from "../test-support/front-desk-fixture.js";
+import { runDirect } from "../ai-core/front-desk/ig-direct.js";
+
+function scenario(){
+  const f=fixture("instagram");
+  Object.assign(f.env,{META_INSTAGRAM_ACCOUNT_ID:"123",META_INSTAGRAM_ACCESS_TOKEN:"sample",META_INSTAGRAM_APP_SECRET:"sample",META_INSTAGRAM_TEST_SENDER_ID:"hold-until-internal-test"});
+  const own={id:"123",username:"hotelmapp.taichung"},peer={id:"456",username:"glen9995"};
+  const m={id:"mid",from:{...peer},to:{data:[own]},message:"synthetic",created_time:"2026-12-22T09:38:44Z"};
+  f.clock.now=Date.parse(m.created_time)+60000;
+  const opts={now:()=>f.clock.now,expected:createHash("sha256").update(m.message).digest("hex"),
+    answer:async q=>{assert.equal(q,"請問最早幾點可以入住？");return "下午 3 點入住";},
+    fetchImpl:async(url,init)=>{
+      assert.equal(new URL(url).origin,"https://graph.instagram.com");
+      if(init.method==="POST")f.sent.push(JSON.parse(init.body));
+      return {ok:true,json:async()=>url.includes("/me?")?own:url.includes("/conversations?")?
+        {data:[{id:"thread",participants:{data:[own,peer]}}]}:url.includes("/thread?")?
+        {messages:{data:[m]}}:{message_id:"ok",recipient_id:"456"}};
+    }};
+  return {f,peer,own,m,opts,run:()=>runDirect(f.desk,f.env,opts)};
+}
+test("private IG test sends once to verified participants only",async()=>{
+  const {run,f}=scenario();
+  assert.equal((await run()).stage,"accepted");
+  assert.equal((await run()).stage,"duplicate");
+  assert.equal(f.sent.length,1);
+  assert.equal(f.sent[0].recipient.id,"456");
+  assert.match(f.sent[0].message.text,/AI 小幫手/);
+});
+test("wrong account, sender, recipient, date, content, mode or answer cannot send",async()=>{
+  for(const change of [x=>x.peer.username="other",x=>x.own.username="other",x=>x.m.from.id="9",
+    x=>x.m.to.data=[],x=>x.m.created_time="invalid",x=>x.m.message+="!",x=>delete x.opts.expected,
+    x=>x.f.env.META_INSTAGRAM_TEST_SENDER_ID="",x=>x.f.clock.now+=86400000,x=>x.opts.answer=async()=>"12:00"]){
+    const x=scenario();change(x);await x.run();assert.equal(x.f.sent.length,0);
+  }
+});
