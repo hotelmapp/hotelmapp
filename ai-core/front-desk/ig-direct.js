@@ -1,0 +1,86 @@
+import { createHash } from "node:crypto";
+import { IG_TEST_HOLD } from "./ig-setup.js";
+import { metaConversationId } from "../conversation/record.js";
+import { aiMessage } from "../message-identity.js";
+import { answerGuestMessage } from "../guest-response.js";
+import { hotelKnowledge } from "../knowledge.js";
+
+const hash = s => createHash("sha256").update(s).digest("hex");
+// Fixed, manager-authorized historical fixture. Never accept IDs or text from the client.
+const fixture = "33e7233a4af4a2c271986fdc0c09e3c48541f7e9f3f3e7bd4493bd148124b9ff";
+const start = Date.parse("2026-12-22T17:38:00+08:00");
+const end = start + 23 * 3600000;
+const question = "請問最早幾點可以入住？";
+export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answer=answerGuestMessage, expected=fixture}={}) {
+  const pageId = env.META_INSTAGRAM_ACCOUNT_ID?.trim();
+  const token = env.META_INSTAGRAM_ACCESS_TOKEN?.trim();
+  if (env.META_INSTAGRAM_TEST_SENDER_ID !== IG_TEST_HOLD || !token ||
+      !env.META_INSTAGRAM_APP_SECRET || !env.CONVERSATION_HMAC_SECRET ||
+      !/^[1-9]\d+$/.test(pageId || "")) return {stage:"disabled"};
+  if (now() < start || now() >= end) return {stage:"expired"};
+  let stage = "account", accepted = false;
+  const get = async path => {
+    const r = await fetchImpl("https://graph.instagram.com/v26.0/"+path, {
+      headers:{Authorization:"Bearer "+token}, redirect:"error", signal:AbortSignal.timeout(5000)
+    });
+    const data = await r.json();
+    if (!r.ok || data.error) {
+      const code = data.error?.code;
+      throw Object.assign(new Error("graph"),{graph:Number.isInteger(code)?code:r.status});
+    }
+    return data;
+  };
+  try {
+    const me = await get("me?fields=id,user_id,username");
+    const own = [me.id,me.user_id].filter(x=>typeof x==="string" && /^[1-9]\d+$/.test(x));
+    if(me.username!=="hotelmapp.taichung" || !own.includes(pageId)) return {stage:"wrong_account"};
+    stage = "participants";
+    const list = await get(pageId+"/conversations?platform=instagram&fields=id,participants&limit=25");
+    const matches = list.data.filter(c=>{
+      const p=c.participants?.data;
+      return p?.length===2 && p.some(u=>own.includes(u.id)) &&
+        p.some(u=>u.username==="glen9995" && !own.includes(u.id) && typeof u.id==="string" && /^[1-9]\d+$/.test(u.id));
+    });
+    if(matches.length!==1 || !matches[0].id) return {stage:"no_thread"};
+    const peer=matches[0].participants.data.find(u=>u.username==="glen9995");
+    stage="messages";
+    const thread=await get(encodeURIComponent(matches[0].id)+"?fields=messages.limit(10)%7Bid,created_time,from,to,message%7D");
+    const m=thread.messages?.data?.[0];
+    const time=Date.parse(m?.created_time);
+    if(!m?.id || typeof m.id!=="string" || m.from?.id!==peer.id || m.from?.username!=="glen9995" ||
+       m.to?.data?.length!==1 || !own.includes(m.to.data[0].id) ||
+       !(time>=start && time<start+60000 && time<=now()) || typeof m.message!=="string" ||
+       hash(m.message)!==expected) return {stage:"no_match"};
+    stage="claim";
+    const channel="instagram";
+    const id=metaConversationId({platform:channel,pageId,senderId:peer.id},env.CONVERSATION_HMAC_SECRET);
+    if(!await desk.conversations.store.claimIdempotencyKey("meta:instagram",hash(m.id).slice(0,16),86400000))
+      return {stage:"duplicate"};
+    const result=await desk.incoming({id,channel,message:question,
+      route:{channel,pageId,recipientId:peer.id,lastInboundAt:time},
+      generate:async()=>{
+        stage="answer";
+        const text=await answer(question,{channel,env,history:[],logger:{}});
+        if(!hotelKnowledge.stay.checkIn.includes("15:00") || !/15[:：]00|下午\s*[三3]\s*點/.test(text)) throw Error("check_in");
+        return {answer:text};
+      },
+      send:async reply=>{
+        const text=aiMessage(reply);
+        if(now()>=end) throw Error("expired");
+        stage="send";
+        const r=await fetchImpl("https://graph.instagram.com/v26.0/"+pageId+"/messages",{
+          method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
+          headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+          body:JSON.stringify({recipient:{id:peer.id},message:{text}})
+        });
+        const receipt=await r.json();
+        if(!r.ok || receipt.error) throw Object.assign(Error("send"),{graph:receipt.error?.code||r.status});
+        if(!receipt.message_id || receipt.recipient_id!==peer.id) throw Error("receipt");
+        accepted=true;
+      }
+    });
+    return {stage:accepted?"accepted":result.outcome};
+  } catch(e) {
+    return {stage:accepted?"accepted_history_pending":stage,...(Number.isInteger(e.graph)?{code:e.graph}:{})};
+  }
+}
