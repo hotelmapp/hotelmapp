@@ -186,3 +186,10 @@ test("separate app secrets cannot authenticate the other channel", async t => {
     assert.equal(res.statusCode, expected);
   }
 });
+
+test("IG-only callback refuses signed Facebook events", async t => {
+  await environment(t);
+  const response = recorder();
+  await handler({...signedRequest({object:"page",entry:[]}),query:{channel:"instagram"}},response);
+  assert.equal(response.statusCode,400);
+});
