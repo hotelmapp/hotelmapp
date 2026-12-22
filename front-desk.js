@@ -278,6 +278,10 @@ if ($("igDirect") && Date.now() < Date.parse("2026-12-23T16:38:00+08:00")) {
     try {
       const {stage,code}=await api("instagram_direct");
       const labels={disabled:"測試關閉",expired:"已過期",account:"帳號查詢失敗",wrong_account:"帳號不符",
+        empty:"兩次查詢均為空，無法確認訊息訂閱",empty_subscribed:"兩次查詢均為空，已查到 messages 訂閱",
+        no_apps:"查無對話或已訂閱的應用程式",alternate:"首次查無對話，第二次查詢失敗",
+        absent:"回傳的對話中找不到指定帳號",missing_names:"未取得參與者名稱",member_mismatch:"參與者與飯店帳號不符",
+        missing_message:"已找到對話，未取得訊息",direction:"無法核實訊息收發雙方",
         participants:"對話查詢失敗",no_thread:"無法唯一辨識測試帳號",messages:"訊息查詢失敗",no_match:"最新訊息未通過核對",
         claim:"處理中斷",answer:"回覆未通過檢查",send:"無法確認送達，請勿重送",duplicate:"已處理過，停止重送",
         human:"人工接手中",accepted:"IG 已接受回覆，請查收",accepted_history_pending:"IG 已接受，紀錄待確認"};
