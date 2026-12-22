@@ -6,6 +6,7 @@ import { assertDeskOrigin, authenticateDesk, deskCookie, loginDesk, logoutDesk }
 
 export const config = { maxDuration: 30 };
 const FIELDS = {
+  instagram_direct: ["action"],
   instagram_probe: ["action"],
   instagram_setup: ["action"],
   login: ["action", "password"], logout: ["action"], session: ["action"], inbox: ["action"],
@@ -34,6 +35,12 @@ export function createFrontDeskHandler({ env = process.env, createService = () =
         return res.status(200).json({ authenticated: true });
       }
       await authenticateDesk(req, desk.store, env);
+      if (body.action === "instagram_direct") {
+        const { runDirect } = await import("../ai-core/front-desk/ig-direct.js");
+        const result = await runDirect(desk, env);
+        console.info("[ig-direct]", result.stage, result.code || "");
+        return res.status(200).json(result);
+      }
       if (body.action === "instagram_probe") return res.status(200).json({ phrase: await issueProbe(desk.store, env) });
       if (body.action === "instagram_setup") return res.status(200).json({ code: await issueSetupCode(desk.store, env) });
       if (body.action === "logout") {
