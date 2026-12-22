@@ -1,4 +1,4 @@
-import { issueSetupCode } from "../ai-core/front-desk/ig-setup.js";
+import { issueProbe, issueSetupCode } from "../ai-core/front-desk/ig-setup.js";
 import { configuredConversationService } from "../ai-core/conversation/runtime.js";
 import { frontDeskService } from "../ai-core/front-desk/service.js";
 import { FrontDeskError } from "../ai-core/front-desk/store.js";
@@ -6,6 +6,7 @@ import { assertDeskOrigin, authenticateDesk, deskCookie, loginDesk, logoutDesk }
 
 export const config = { maxDuration: 30 };
 const FIELDS = {
+  instagram_probe: ["action"],
   instagram_setup: ["action"],
   login: ["action", "password"], logout: ["action"], session: ["action"], inbox: ["action"],
   detail: ["action", "id"], takeover: ["action", "id"],
@@ -33,6 +34,7 @@ export function createFrontDeskHandler({ env = process.env, createService = () =
         return res.status(200).json({ authenticated: true });
       }
       await authenticateDesk(req, desk.store, env);
+      if (body.action === "instagram_probe") return res.status(200).json({ phrase: await issueProbe(desk.store, env) });
       if (body.action === "instagram_setup") return res.status(200).json({ code: await issueSetupCode(desk.store, env) });
       if (body.action === "logout") {
         await logoutDesk(req, desk.store, env);

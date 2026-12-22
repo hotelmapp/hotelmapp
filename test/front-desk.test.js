@@ -423,3 +423,38 @@ test("IG verification is scoped, rejects wrong inputs and consumes a valid code 
   assert.equal(await verifySetupCode(f.store, env, input),"12345");
   assert.equal(await verifySetupCode(f.store, env, input),null);
 });
+
+test("IG internal probe requires login and explicit hold, allows one fixed question and never stores test code", async () => {
+  const f = fixture("instagram");
+  const body = { action:"instagram_probe" };
+  assert.equal((await http(f)(body)).statusCode,401);
+  const token = await loginDesk(f.env.FRONT_DESK_ADMIN_KEY, f.store, f.env);
+  const call = http(f, {cookie:deskCookie(token)});
+  assert.equal((await call(body)).statusCode,409);
+  Object.assign(f.env,{META_INSTAGRAM_ACCOUNT_ID:"123",META_INSTAGRAM_APP_SECRET:"secret",
+    META_INSTAGRAM_ACCESS_TOKEN:"ig-only",META_INSTAGRAM_TEST_SENDER_ID:"hold-until-internal-test"});
+  const getPhrase = async () => (await call(body)).body.phrase;
+  const command = f.store.command.bind(f.store);
+  f.store.command = async args => {
+    if (args[0]!=="EVAL" || !args[3].includes(":instagram_probe:")) return command(args);
+    if (f.memory.get(args[3])!==args[4]) return 0;
+    f.memory.data.delete(args[3]); return 1;
+  };
+  const send = async text => processMetaEvent({channel:"instagram",pageId:"123",event:{
+    sender:{id:f.route.recipientId},recipient:{id:"123"},timestamp:f.clock.now,message:{mid:randomUUID(),text}
+  }},{desk:f.desk,env:f.env,hmacSecret:f.env.CONVERSATION_HMAC_SECRET,conversationService:f.conversations,
+    logger:{},answer:async question=>{assert.equal(question,"請問最早幾點可以入住？");return "15:00";},
+    send:async msg=>f.sent.push(msg.text)});
+  const old = await getPhrase(), phrase = await getPhrase();
+  assert.match(phrase,/^HM-IG-[a-f0-9]{24} /);
+  for (const text of ["一般訊息",old,phrase+" changed"]) assert.equal((await send(text)).outcome,"ignored");
+  assert.equal(f.sent.length,0);
+  assert.equal((await send(phrase)).outcome,"replied");
+  assert.equal((await send(phrase)).outcome,"ignored");
+  assert.equal(f.sent.length,1);
+  assert.match(f.sent[0],/15:00/);
+  assert.doesNotMatch(JSON.stringify(await f.conversations.context(f.id)),/HM-IG-/);
+  const expired = await getPhrase();
+  f.clock.now += 600001;
+  assert.equal((await send(expired)).outcome,"ignored");
+});

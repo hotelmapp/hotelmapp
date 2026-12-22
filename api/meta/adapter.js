@@ -1,3 +1,4 @@
+import { consumeProbe, IG_TEST_HOLD } from "../../ai-core/front-desk/ig-setup.js";
 import { createHash } from "node:crypto";
 import { answerGuestMessage } from "../../ai-core/index.js";
 import { answerWithConversation } from "../../ai-core/conversation/runtime.js";
@@ -28,7 +29,7 @@ export async function processMetaEvent({ event, pageId, channel = "messenger" },
   conversationService, hmacSecret, accessToken, graphVersion, fetchImpl = fetch,
   answer = answerGuestMessage, send = sendMessengerText, logger = console, env = process.env, desk: suppliedDesk
 } = {}) {
-  const message = event?.message;
+  let message = event?.message;
   const sender = event?.sender?.id;
   if (!allowedAccount(channel, pageId, env) || typeof sender !== "string" || !sender || sender === pageId ||
       !message || message.is_echo || message.is_self || message.is_deleted || event.is_self ||
@@ -37,10 +38,20 @@ export async function processMetaEvent({ event, pageId, channel = "messenger" },
   }
   const ig = channel === "instagram";
   const tester = ig ? env.META_INSTAGRAM_TEST_SENDER_ID : env.META_PAGE_TEST_SENDER_ID;
-  if (tester && sender !== tester.trim()) return { outcome: "ignored" };
+  const probeMode = ig && tester === IG_TEST_HOLD;
+  if (probeMode && !message.text.startsWith("HM-IG-")) return { outcome: "ignored" };
+  if (!probeMode && tester && sender !== tester.trim()) return { outcome: "ignored" };
+  if (ig && !probeMode && message.text.startsWith("HM-IG-")) return { outcome: "ignored" };
   if (ig) accessToken = env.META_INSTAGRAM_ACCESS_TOKEN?.trim();
   if (!conversationService?.store || !hmacSecret || !accessToken) throw new Error("meta_not_configured");
 
+  const desk = suppliedDesk === undefined ? frontDeskService(conversationService, { ...env, CONVERSATION_HMAC_SECRET: hmacSecret }) : suppliedDesk;
+  if (probeMode) {
+    if (!desk || !env.META_INSTAGRAM_APP_SECRET?.trim()) return { outcome: "ignored" };
+    const question = await consumeProbe(desk.store, env, message.text.trim());
+    if (!question) return { outcome: "ignored" };
+    message = { ...message, text: question };
+  }
   const conversationId = metaConversationId({ platform: channel, pageId, senderId: event.sender.id }, hmacSecret);
   const messageId = safeId(message.mid);
   let claimed;
@@ -52,7 +63,6 @@ export async function processMetaEvent({ event, pageId, channel = "messenger" },
   }
 
   logger.info?.("[meta] event", { channel, eventType: "text", conversationId, messageId, dedupe: "miss" });
-  const desk = suppliedDesk === undefined ? frontDeskService(conversationService, { ...env, CONVERSATION_HMAC_SECRET: hmacSecret }) : suppliedDesk;
   if (desk) return desk.incoming({
     id: conversationId, channel, message: message.text,
     route: { channel, pageId, recipientId: event.sender.id, lastInboundAt: event.timestamp },

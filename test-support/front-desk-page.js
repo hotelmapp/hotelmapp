@@ -37,7 +37,7 @@ export async function frontDeskPage(f) {
   let delayDetail;
   const calls = [], clipboard = [], $ = id => elements.get(id);
   const controls = await new Script(`(async () => {${source}\nreturn { refresh };})()`).runInNewContext({
-    document, console, AbortSignal, crypto: { randomUUID }, confirm: () => true, setInterval() {},
+    document, console, AbortSignal, crypto: { randomUUID }, confirm: () => true, setInterval() {}, setTimeout() { return 1; }, clearTimeout() {},
     navigator: { clipboard: { writeText: async text => clipboard.push(text) } },
     fetch: async (url, options) => {
       if (url !== "/api/front-desk") throw new Error("unexpected_external_request");

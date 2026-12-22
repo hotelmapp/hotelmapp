@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const messages = {
+  ig_test_disabled: "目前未開啟 IG 隔離測試。",
   ig_not_configured: "IG 帳號或權杖尚未套用。",
   front_desk_disabled: "工作台尚未啟用，請由管理員完成設定。",
   front_desk_not_configured: "管理員登入或資料加密尚未設定完成，工作台維持鎖定。",
@@ -34,6 +35,7 @@ function loggedIn(value) {
   $("loginPanel").hidden = value; $("workspace").hidden = !value; $("logout").hidden = !value;
   if (!value) {
     clearIG();
+    resetProbe();
     state.generation++; state.selected = null; state.detail = null; state.drafts.clear();
     $("inbox").replaceChildren(); $("transcript").replaceChildren(); $("reply").value = ""; $("summary").value = "";
     $("detail").hidden = true; $("empty").hidden = false;
@@ -150,6 +152,27 @@ async function perform(fn) {
   }
   finally { state.busy = false; if (state.detail && state.authenticated) renderDetail(state.detail); await refresh(); }
 }
+let probeTimer;
+function resetProbe() {
+  if (probeTimer) clearTimeout(probeTimer);
+  if (!$("igPhrase")) return;
+  $("igPhrase").value = "";
+  $("igPhrase").hidden = true;
+}
+$("igProbe")?.addEventListener("click", async () => {
+  if (!state.authenticated || $("igProbe").disabled) return;
+  resetProbe();
+  $("igProbe").disabled = true;
+  try {
+    const { phrase } = await api("instagram_probe");
+    if (!state.authenticated) return;
+    $("igPhrase").value = phrase;
+    $("igPhrase").hidden = false;
+    $("igPhrase").select();
+    probeTimer = setTimeout(resetProbe, 600000);
+  } catch (error) { status(error.message, true); }
+  finally { $("igProbe").disabled = false; }
+});
 let igTimer;
 function clearIG() {
   if (!$("igCode")) return;

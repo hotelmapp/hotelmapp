@@ -87,3 +87,16 @@ test("the LINE greeting remains disabled while an in-flight AI response drains",
   assert.equal((await f.store.control(f.id)).mode, "human");
   assert.equal($("copyGreeting").disabled, false); assert.equal(f.sent.length, 1);
 });
+
+test("IG test phrase is generated on demand and cleared when desk locks", async () => {
+  const f = fixture();
+  Object.assign(f.env,{META_INSTAGRAM_ACCOUNT_ID:"123", META_INSTAGRAM_APP_SECRET:"test", META_INSTAGRAM_ACCESS_TOKEN:"test", META_INSTAGRAM_TEST_SENDER_ID:"hold-until-internal-test"});
+  const h = await frontDeskPage(f);
+  assert.equal(h.$("igPhrase").value,"");
+  await h.$("igProbe").fire("click");
+  assert.match(h.$("igPhrase").value,/^HM-IG-[a-f0-9]{24} 請問最早幾點可以入住？$/);
+  assert.equal(f.sent.length,0);
+  await h.$("logout").fire("click"); await h.settle();
+  assert.equal(h.$("igPhrase").value,"");
+  assert.equal(h.$("igPhrase").hidden,true);
+});
