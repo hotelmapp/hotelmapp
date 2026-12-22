@@ -35,20 +35,34 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
     const own = [me.id,me.user_id].filter(x=>typeof x==="string" && /^[1-9]\d+$/.test(x));
     if(me.username!=="hotelmapp.taichung" || !own.includes(pageId)) return {stage:"wrong_account"};
     stage = "participants";
-    const list = await get(pageId+"/conversations?platform=instagram&fields=id,participants&limit=25");
-    const matches = list.data.filter(c=>{
-      const p=c.participants?.data;
-      return p?.length===2 && p.some(u=>own.includes(u.id)) &&
-        p.some(u=>u.username==="glen9995" && !own.includes(u.id) && typeof u.id==="string" && /^[1-9]\d+$/.test(u.id));
-    });
+    const query="/conversations?platform=instagram&fields=id,participants&limit=25";
+    let list=await get(pageId+query);
+    if(!list.data.length) {
+      stage="alternate";
+      list=await get("me"+query);
+    }
+    if(!list.data.length) {
+      stage="empty";
+      const apps=await get(pageId+"/subscribed_apps");
+      if(!apps.data?.length) return {stage:"no_apps"};
+      return {stage:apps.data.some(a=>a.subscribed_fields?.includes("messages"))?"empty_subscribed":"empty"};
+    }
+    const isPeer=u=>u.username==="glen9995" && !own.includes(u.id) &&
+      typeof u.id==="string" && /^[1-9]\d+$/.test(u.id);
+    const matches=list.data.filter(c=>c.participants?.data?.some(isPeer));
+    if(!matches.length) return {stage:list.data.some(c=>c.participants?.data?.some(u=>u.username))?"absent":"missing_names"};
     if(matches.length!==1 || !matches[0].id) return {stage:"no_thread"};
-    const peer=matches[0].participants.data.find(u=>u.username==="glen9995");
+    const members=matches[0].participants.data;
+    const peer=members.find(isPeer);
+    if(members.length!==2 || !members.some(u=>own.includes(u.id))) return {stage:"member_mismatch"};
     stage="messages";
     const thread=await get(encodeURIComponent(matches[0].id)+"?fields=messages.limit(10)%7Bid,created_time,from,to,message%7D");
     const m=thread.messages?.data?.[0];
     const time=Date.parse(m?.created_time);
-    if(!m?.id || typeof m.id!=="string" || m.from?.id!==peer.id || m.from?.username!=="glen9995" ||
-       m.to?.data?.length!==1 || !own.includes(m.to.data[0].id) ||
+    if(!m?.id || typeof m.id!=="string") return {stage:"missing_message"};
+    if(m.from?.id!==peer.id || m.from?.username!=="glen9995" ||
+       m.to?.data?.length!==1 || !own.includes(m.to.data[0].id)) return {stage:"direction"};
+    if(
        !(time>=start && time<start+60000 && time<=now()) || typeof m.message!=="string" ||
        hash(m.message)!==expected) return {stage:"no_match"};
     stage="claim";
