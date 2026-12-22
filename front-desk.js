@@ -267,3 +267,21 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
 try { await api("session"); loggedIn(true); status("已登入櫃檯共用工作台。"); await refresh(); }
 catch (error) { loggedIn(false); status(error.message, true); }
+
+if ($("igDirect") && Date.now() < Date.parse("2026-12-23T16:38:00+08:00")) {
+  $("igDirect").hidden=false;
+  $("igDirect").addEventListener("click",async()=>{
+    if (!state.authenticated || $("igDirect").disabled) return;
+    $("igDirect").disabled=true;
+    const out=$("igResult");
+    out.textContent="正在核對測試對話…";
+    try {
+      const {stage,code}=await api("instagram_direct");
+      const labels={disabled:"測試關閉",expired:"已過期",account:"帳號查詢失敗",wrong_account:"帳號不符",
+        participants:"對話查詢失敗",no_thread:"無法唯一辨識測試帳號",messages:"訊息查詢失敗",no_match:"最新訊息未通過核對",
+        claim:"處理中斷",answer:"回覆未通過檢查",send:"無法確認送達，請勿重送",duplicate:"已處理過，停止重送",
+        human:"人工接手中",accepted:"IG 已接受回覆，請查收",accepted_history_pending:"IG 已接受，紀錄待確認"};
+      out.textContent=(labels[stage]||"測試停止")+(code?"（Meta "+code+"）":"");
+    } catch { out.textContent="未確認結果，請勿重送"; }
+  });
+}
