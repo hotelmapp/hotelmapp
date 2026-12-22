@@ -47,3 +47,18 @@ test("empty inbox diagnoses subscriptions without sending",async()=>{
     assert.equal((await x.run()).stage,stage);
   }
 });
+test("empty IG result verifies the specific subscription and checks distinct IDs read-only",async()=>{
+  for(const [id,app] of [["896137633049185","match"],["1608278790892298","match"],["456","other"],[undefined,"unknown"]]){
+    const x=scenario(),requests=[];
+    x.opts.fetchImpl=async(url,init)=>{
+      requests.push([url,init.method||"GET"]);
+      const data=url.includes("/me?")?{...x.own,user_id:"789"}:
+        url.endsWith("/subscribed_apps")?{data:[{id,subscribed_fields:["messages"]}]}:
+        url.includes("789/conversations")?{data:[{id:"private"}]}:{data:[]};
+      return {ok:true,json:async()=>data};
+    };
+    assert.deepEqual(await x.run(),{stage:"empty_subscribed",app,account:"alternate",simple:"empty",second:"present"});
+    assert.equal(requests.length,6);
+    assert.ok(requests.every(([url,m])=>m==="GET"&&!url.includes("private")));
+  }
+});
