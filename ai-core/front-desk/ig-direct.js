@@ -52,6 +52,10 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
       const knownApps=["896137633049185","1608278790892298"];
       const sameApp=subscriptions.some(a=>knownApps.includes(String(a.id)));
       const identifiable=subscriptions.every(a=>typeof a.id==="string" && /^\d+$/.test(a.id));
+      const identity=subscriptions.map(a=>String(a.id));
+      const relation=identity.includes(pageId)?"等於設定的 IG 帳號編號":
+        own.some(id=>identity.includes(id))?"等於另一個 IG 帳號編號":
+        sameApp?"等於應用程式編號":"無法識別";
       const app=sameApp?"match":identifiable?"other":"unknown";
       // App display names only, in the authenticated result, never in logs.
       const names=[...new Set(subscriptions.map(a=>a.name).filter(n=>typeof n==="string" &&
@@ -64,8 +68,9 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
         } catch(e) {return e.graph===10||e.graph===200?"denied":"error";}
       };
       const alternate=own.find(id=>id!==pageId);
-      const [simple,second]=await Promise.all([summary(pageId),alternate?summary(alternate):"same"]);
-      return {stage:"empty_subscribed",app,account,simple,second,names};
+      const [simple,second,grant]=await Promise.all([summary(pageId),alternate?summary(alternate):"same",
+        checkGrant(env,token,knownApps,fetchImpl)]);
+      return {stage:"empty_subscribed",app,account,simple,second,names,relation,grant,webhookId:me.user_id===pageId};
     }
     const isPeer=u=>u.username==="glen9995" && !own.includes(u.id) &&
       typeof u.id==="string" && /^[1-9]\d+$/.test(u.id);
@@ -117,4 +122,27 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
   } catch(e) {
     return {stage:accepted?"accepted_history_pending":stage,...(Number.isInteger(e.graph)?{code:e.graph}:{})};
   }
+}
+
+// A single read in a Graph batch keeps credentials out of request URLs and logs.
+// Unsupported Instagram tokens must not be interpreted as a failed grant.
+async function checkGrant(env,token,ids,fetchImpl) {
+  if(!env.META_APP_SECRET?.trim())return "無法核對";
+  try {
+    const batch=[{method:"GET",relative_url:"debug_token?input_token="+encodeURIComponent(token)}];
+    const res=await fetchImpl("https://graph.facebook.com/v26.0/",{
+      method:"POST",redirect:"error",signal:AbortSignal.timeout(4500),
+      headers:{Authorization:"Bearer "+ids[0]+"|"+env.META_APP_SECRET.trim()},
+      body:new URLSearchParams({batch:JSON.stringify(batch)})
+    });
+    const payload=await res.json();
+    const result=Array.isArray(payload)?JSON.parse(payload[0].body):payload;
+    const code=result?.error?.code;
+    if(!res.ok||!Array.isArray(payload)||payload[0].code!==200||!result?.data?.app_id)
+      return "無法判定"+(Number.isInteger(code)?"（Meta "+code+"）":"");
+    const {app_id,is_valid,scopes}=result.data;
+    const match=ids.includes(String(app_id))?"符合":"不同";
+    return "應用程式"+match+"，"+(is_valid===true?"有效":"有效性待確認")+"，"+
+      (!Array.isArray(scopes)?"未回傳權限":scopes.includes("instagram_business_manage_messages")?"含私訊權限":"未列出私訊權限");
+  } catch { return "無法核對"; }
 }
