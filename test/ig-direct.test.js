@@ -36,3 +36,14 @@ test("wrong account, sender, recipient, date, content, mode or answer cannot sen
     const x=scenario();change(x);await x.run();assert.equal(x.f.sent.length,0);
   }
 });
+test("empty inbox diagnoses subscriptions without sending",async()=>{
+  for(const [data,stage] of [[[],"no_apps"],[[{}],"empty"],[[{subscribed_fields:["messages"]}],"empty_subscribed"]]){
+    const x=scenario(), original=x.opts.fetchImpl;
+    x.opts.fetchImpl=async(url,init)=>{
+      if(url.includes("/me?"))return original(url,init);
+      assert.ok(!init.method);
+      return {ok:true,json:async()=>({data:url.endsWith("/subscribed_apps")?data:[]})};
+    };
+    assert.equal((await x.run()).stage,stage);
+  }
+});
