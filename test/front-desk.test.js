@@ -364,3 +364,23 @@ test("actual Lua control script executes the lease, idempotency and close-race i
   if (result.error?.code === "ENOENT") { t.skip("optional texlua interpreter is not installed; run on the release QA host"); return; }
   assert.equal(result.status, 0, result.stdout + result.stderr); assert.match(result.stdout, /control Lua invariants passed/);
 });
+
+test("Instagram staff takeover, reply, timeout and resume keep Instagram routing", async () => {
+  const f = fixture("instagram");
+  await ready(f);
+  assert.equal((await f.desk.detail(f.id)).channel, "instagram");
+  assert.equal((await f.desk.inbox())[0].channel, "instagram");
+  assert.equal((await f.incoming("問題", { generate: noCall })).outcome, "human");
+  assert.equal((await f.desk.reply(staffRequest(f))).status, "accepted");
+  assert.throws(() => assertReplyWindow(f.route, f.route.lastInboundAt + 86400000), /reply_window_expired/);
+  await assert.rejects(sendStaffText({route:f.route, text:"test", env:f.env, fetchImpl:noCall}), /channel_not_configured/);
+  const env = {...f.env, META_INSTAGRAM_ACCOUNT_ID:"123", META_INSTAGRAM_ACCESS_TOKEN:"ig-only"};
+  let target;
+  await sendStaffText({route:f.route,text:"test",env,fetchImpl:async (url,opts)=>{
+    target = [url,opts.headers.Authorization]; return {ok:true};
+  }});
+  assert.match(target[0], /graph\.instagram\.com\/v[\d.]+\/123\/messages$/);
+  assert.equal(target[1],"Bearer ig-only");
+  await f.close();
+  assert.equal((await f.incoming()).outcome,"replied");
+});

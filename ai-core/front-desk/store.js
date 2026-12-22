@@ -34,7 +34,7 @@ export const CONTROL_SCRIPT = [
 export class FrontDeskError extends Error {
   constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
 }
-export function validDeskId(id) { return typeof id === "string" && /^(?:line|messenger)_[A-Za-z0-9_-]{43}$/.test(id); }
+export function validDeskId(id) { return typeof id === "string" && /^(?:line|messenger|instagram)_[A-Za-z0-9_-]{43}$/.test(id); }
 export function deskEnabled(env = process.env) { return env.FRONT_DESK_ENABLED === "true"; }
 export function deskNamespace(env = process.env) {
   if (env.VERCEL_ENV === "preview") {

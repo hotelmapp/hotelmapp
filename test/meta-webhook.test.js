@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import handler, { metaConfiguration } from "../api/meta/webhook.js";
 import legacyHandler, { config as legacyConfig } from "../api/meta-webhook.js";
 import { config as canonicalConfig } from "../api/meta/webhook.js";
-import { processMetaEvent } from "../api/meta/adapter.js";
+import { messengerEvents, processMetaEvent } from "../api/meta/adapter.js";
 import { validMetaSignature } from "../api/meta/security.js";
 import { metaConversationId } from "../ai-core/conversation/record.js";
 import { ConversationService } from "../ai-core/conversation/service.js";
@@ -128,4 +128,61 @@ test("Messenger prose or consent cannot bypass durable handoff confirmation", as
 test("Messenger adapter contains no hotel facts or channel-specific handoff rules", async () => {
   const source = await import("node:fs/promises").then(fs => fs.readFile(new URL("../api/meta/adapter.js", import.meta.url), "utf8"));
   assert.match(source, /answerWithConversation/); assert.doesNotMatch(source, /NT\$|早餐|10點半|handoff_offered|ready_for_confirmation/u);
+});
+
+const igEnv = { META_INSTAGRAM_ACCOUNT_ID: "123", META_INSTAGRAM_ACCESS_TOKEN: "ig-token", META_PAGE_ID: "123" };
+function sample(object = "instagram", overrides = {}) {
+  const event = metaEvent({ recipient: { id: "123" }, timestamp: Date.now(), ...overrides }).event;
+  return { object, entry: [{ id: "123", messaging: [event] }] };
+}
+test("account, recipient, timestamp and event type must match before routing", () => {
+  assert.deepEqual(messengerEvents(sample(), {}), []);
+  assert.deepEqual(messengerEvents(sample("page"), { META_PAGE_ID: "456" }), []);
+  assert.deepEqual(messengerEvents(sample("other"), igEnv), []);
+  for (const object of ["page", "instagram"]) {
+    for (const overrides of [{ recipient: { id: "456" } }, { timestamp: 1 }, { timestamp: Date.now() + 90000 }]) {
+      assert.deepEqual(messengerEvents(sample(object, overrides), igEnv), []);
+    }
+  }
+});
+test("same sender and mid on two networks get separate histories, credentials and exactly one send each", async () => {
+  const calls = [], store = new MemoryStore();
+  const opts = { conversationService: new ConversationService({ store }), hmacSecret: "secret", accessToken: "fb-token", env: igEnv,
+    answer: async (_, { channel }) => channel, logger: {},
+    fetchImpl: async (url, opts) => { calls.push([url, opts.headers.Authorization, JSON.parse(opts.body)]); return { ok: true }; } };
+  for (const object of ["instagram", "page"]) {
+    const [item] = messengerEvents(sample(object), igEnv);
+    assert.equal((await processMetaEvent(item, opts)).outcome, "replied");
+    assert.equal((await processMetaEvent(item, opts)).outcome, "duplicate");
+  }
+  assert.equal(store.records.size, 2);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0][0], /^https:\/\/graph\.instagram\.com\/v[\d.]+\/123\/messages$/);
+  assert.equal(calls[0][1], "Bearer ig-token");
+  assert.equal(calls[0][2].messaging_type, undefined);
+  assert.match(calls[0][2].message.text, /instagram/);
+  assert.match(calls[1][0], /^https:\/\/graph\.facebook\.com\/v[\d.]+\/me\/messages$/);
+  assert.equal(calls[1][1], "Bearer fb-token");
+  assert.equal(calls[1][2].messaging_type, "RESPONSE");
+});
+test("IG skips echoes, own messages, deleted messages, attachments and non-testers before accessing storage", async () => {
+  for (const flags of [{is_echo:true},{is_self:true},{is_deleted:true},{text:undefined}]) {
+    const [item] = messengerEvents(sample("instagram",{message:{mid:"m",text:"test",...flags}}), igEnv);
+    assert.equal((await processMetaEvent(item,{env:igEnv})).outcome,"ignored");
+  }
+  const [item] = messengerEvents(sample(), igEnv);
+  assert.equal((await processMetaEvent(item,{env:{...igEnv,META_INSTAGRAM_TEST_SENDER_ID:"staff"}})).outcome,"ignored");
+  await assert.rejects(processMetaEvent(item,{env:{META_INSTAGRAM_ACCOUNT_ID:"123"},hmacSecret:"h",accessToken:"fb",conversationService:{store:{}}}),/meta_not_configured/);
+});
+
+test("separate app secrets cannot authenticate the other channel", async t => {
+  await environment(t);
+  const key = "META_INSTAGRAM_APP_SECRET", old = process.env[key];
+  process.env[key] = "ig-secret";
+  t.after(() => old === undefined ? delete process.env[key] : process.env[key] = old);
+  for (const [object, secret, expected] of [["instagram","ig-secret",200],["instagram","app-secret",401],["page","ig-secret",401]]) {
+    const res = recorder();
+    await handler(signedRequest({object,entry:[]}, secret), res);
+    assert.equal(res.statusCode, expected);
+  }
 });
