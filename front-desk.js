@@ -268,7 +268,7 @@ setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
 try { await api("session"); loggedIn(true); status("已登入櫃檯共用工作台。"); await refresh(); }
 catch (error) { loggedIn(false); status(error.message, true); }
 
-if ($("igDirect") && Date.now() < Date.parse("2026-12-23T16:38:00+08:00")) {
+if ($("igDirect") && Date.now() < Date.parse("2026-12-23T20:35:00+08:00")) {
   $("igDirect").hidden=false;
   $("igDirect").addEventListener("click",async()=>{
     if (!state.authenticated || $("igDirect").disabled) return;
