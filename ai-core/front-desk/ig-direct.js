@@ -45,7 +45,24 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
       stage="empty";
       const apps=await get(pageId+"/subscribed_apps");
       if(!apps.data?.length) return {stage:"no_apps"};
-      return {stage:apps.data.some(a=>a.subscribed_fields?.includes("messages"))?"empty_subscribed":"empty"};
+      // Only inspect subscription metadata and existence of a thread. Never
+      // send on these alternate paths or return IDs, thread data or credentials.
+      const subscriptions=apps.data.filter(a=>Array.isArray(a.subscribed_fields) && a.subscribed_fields.includes("messages"));
+      if(!subscriptions.length) return {stage:"empty"};
+      const knownApps=["896137633049185","1608278790892298"];
+      const sameApp=subscriptions.some(a=>knownApps.includes(String(a.id)));
+      const identifiable=subscriptions.every(a=>typeof a.id==="string" && /^\d+$/.test(a.id));
+      const app=sameApp?"match":identifiable?"other":"unknown";
+      const account=pageId==="17841417086675169"?"match":"alternate";
+      const summary=async id=>{
+        try {
+          const r=await get(id+"/conversations?platform=instagram&fields=id&limit=1");
+          return !Array.isArray(r.data)?"invalid":r.data.length?"present":"empty";
+        } catch(e) {return e.graph===10||e.graph===200?"denied":"error";}
+      };
+      const alternate=own.find(id=>id!==pageId);
+      const [simple,second]=await Promise.all([summary(pageId),alternate?summary(alternate):"same"]);
+      return {stage:"empty_subscribed",app,account,simple,second};
     }
     const isPeer=u=>u.username==="glen9995" && !own.includes(u.id) &&
       typeof u.id==="string" && /^[1-9]\d+$/.test(u.id);

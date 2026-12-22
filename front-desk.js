@@ -276,7 +276,7 @@ if ($("igDirect") && Date.now() < Date.parse("2026-12-23T20:35:00+08:00")) {
     const out=$("igResult");
     out.textContent="正在核對測試對話…";
     try {
-      const {stage,code}=await api("instagram_direct");
+      const {stage,code,app,account,simple,second}=await api("instagram_direct");
       const labels={disabled:"測試關閉",expired:"已過期",account:"帳號查詢失敗",wrong_account:"帳號不符",
         empty:"兩次查詢均為空，無法確認訊息訂閱",empty_subscribed:"兩次查詢均為空，已查到 messages 訂閱",
         no_apps:"查無對話或已訂閱的應用程式",alternate:"首次查無對話，第二次查詢失敗",
@@ -286,6 +286,12 @@ if ($("igDirect") && Date.now() < Date.parse("2026-12-23T20:35:00+08:00")) {
         claim:"處理中斷",answer:"回覆未通過檢查",send:"無法確認送達，請勿重送",duplicate:"已處理過，停止重送",
         human:"人工接手中",accepted:"IG 已接受回覆，請查收",accepted_history_pending:"IG 已接受，紀錄待確認"};
       out.textContent=(labels[stage]||"測試停止")+(code?"（Meta "+code+"）":"");
+      if(stage==="empty_subscribed" && app) {
+        const info={match:"符合",other:"未比對到",unknown:"缺少編號",alternate:"不同編號",
+          invalid:"格式異常",present:"有對話",empty:"空白",denied:"權限遭拒",error:"查詢失敗",same:"無其他編號"};
+        out.textContent+="。訂閱應用程式："+info[app]+"，帳號編號："+info[account]+
+          "。只查對話編號："+info[simple]+"，另一帳號編號："+info[second]+"。未傳送。";
+      }
     } catch { out.textContent="未確認結果，請勿重送"; }
   });
 }
