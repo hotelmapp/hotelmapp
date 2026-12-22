@@ -384,3 +384,42 @@ test("Instagram staff takeover, reply, timeout and resume keep Instagram routing
   await f.close();
   assert.equal((await f.incoming()).outcome,"replied");
 });
+
+test("IG callback setup requires a desk session, expires and never returns stored credentials", async () => {
+  const f = fixture();
+  const body = { action: "instagram_setup" };
+  assert.equal((await http(f)(body)).statusCode, 401);
+  const token = await loginDesk(f.env.FRONT_DESK_ADMIN_KEY, f.store, f.env);
+  const call = http(f, { cookie: deskCookie(token) });
+  assert.equal((await call(body)).statusCode, 503);
+  Object.assign(f.env, { META_INSTAGRAM_ACCOUNT_ID:"123", META_INSTAGRAM_ACCESS_TOKEN:"private-value" });
+  const first = await call(body);
+  assert.equal(first.statusCode, 200);
+  assert.match(first.body.code, /^[a-f0-9]{64}$/);
+  const key = f.store.key("instagram_verify","123");
+  const stored = f.memory.get(key);
+  assert.ok(stored);
+  assert.notEqual(stored, first.body.code);
+  assert.notEqual((await call(body)).body.code, first.body.code);
+  assert.notEqual(f.memory.get(key), stored);
+  f.clock.now += 600001;
+  assert.equal(f.memory.get(key), null);
+});
+
+test("IG verification is scoped, rejects wrong inputs and consumes a valid code only once", async () => {
+  const { issueSetupCode, verifySetupCode } = await import("../ai-core/front-desk/ig-setup.js");
+  const f = fixture();
+  const env = { META_INSTAGRAM_ACCOUNT_ID:"123", META_INSTAGRAM_ACCESS_TOKEN:"test" };
+  const code = await issueSetupCode(f.store,env);
+  const input = { "hub.mode":"subscribe", "hub.challenge":"12345", "hub.verify_token":code };
+  f.store.command = async ([op, script, count, key, digest]) => {
+    assert.equal(op,"EVAL"); assert.equal(count,"1"); assert.match(script,/DEL/);
+    if (f.memory.get(key) !== digest) return 0;
+    f.memory.data.delete(key); return 1;
+  };
+  assert.equal(await verifySetupCode(f.store, env, {...input,"hub.mode":"other"}), null);
+  assert.equal(await verifySetupCode(f.store, env, {...input,"hub.verify_token":"0".repeat(64)}), null);
+  assert.equal(await verifySetupCode(f.store, {...env,META_INSTAGRAM_ACCOUNT_ID:"456"},input),null);
+  assert.equal(await verifySetupCode(f.store, env, input),"12345");
+  assert.equal(await verifySetupCode(f.store, env, input),null);
+});

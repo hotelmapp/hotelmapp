@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const messages = {
+  ig_not_configured: "IG 帳號或權杖尚未套用。",
   front_desk_disabled: "工作台尚未啟用，請由管理員完成設定。",
   front_desk_not_configured: "管理員登入或資料加密尚未設定完成，工作台維持鎖定。",
   front_desk_unavailable: "目前無法確認工作台狀態，請稍後重新整理；不會自動恢復 AI。",
@@ -32,6 +33,7 @@ function loggedIn(value) {
   state.authenticated = value;
   $("loginPanel").hidden = value; $("workspace").hidden = !value; $("logout").hidden = !value;
   if (!value) {
+    clearIG();
     state.generation++; state.selected = null; state.detail = null; state.drafts.clear();
     $("inbox").replaceChildren(); $("transcript").replaceChildren(); $("reply").value = ""; $("summary").value = "";
     $("detail").hidden = true; $("empty").hidden = false;
@@ -148,6 +150,31 @@ async function perform(fn) {
   }
   finally { state.busy = false; if (state.detail && state.authenticated) renderDetail(state.detail); await refresh(); }
 }
+let igTimer;
+function clearIG() {
+  if (!$("igCode")) return;
+  if (igTimer) clearTimeout(igTimer);
+  $("igCode").value = "";
+  $("igCode").hidden = $("igCopy").hidden = true;
+}
+$("igSetup")?.addEventListener("click", async () => {
+  if (!state.authenticated || $("igSetup").disabled) return;
+  clearIG();
+  $("igSetup").disabled = true;
+  try {
+    const { code } = await api("instagram_setup");
+    if (!state.authenticated) return;
+    $("igCode").value = code;
+    $("igCode").hidden = $("igCopy").hidden = false;
+    igTimer = setTimeout(clearIG, 600000);
+  } catch (error) { status(error.message, true); }
+  finally { $("igSetup").disabled = false; }
+});
+$("igCopy")?.addEventListener("click", async () => {
+  if (!state.authenticated || !$("igCode").value) return;
+  try { await navigator.clipboard.writeText($("igCode").value); status("已複製，請貼至 Meta 的 IG 回呼設定。"); }
+  catch { status("複製失敗，請檢查瀏覽器的剪貼簿權限。", true); }
+});
 $("loginForm").addEventListener("submit", event => {
   event.preventDefault();
   perform(async () => { const password = $("password").value; $("password").value = ""; await api("login", { password }); loggedIn(true); status("已登入櫃檯共用工作台。"); });

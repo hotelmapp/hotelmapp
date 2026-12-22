@@ -1,3 +1,5 @@
+import { verifySetupCode } from "../../ai-core/front-desk/ig-setup.js";
+import { frontDeskService } from "../../ai-core/front-desk/service.js";
 import { configuredConversationService } from "../../ai-core/conversation/runtime.js";
 import { MetaSendError } from "./client.js";
 import { messengerEvents, processMetaEvent } from "./adapter.js";
@@ -33,6 +35,17 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const env = metaConfiguration();
   if (req.method === "GET") {
+    if (req.query?.channel === "instagram") {
+      try {
+        const desk = frontDeskService(configuredConversationService());
+        const challenge = desk && await verifySetupCode(desk.store, process.env, req.query);
+        if (!challenge) return json(res, 403, { error: "Verification rejected" });
+        log("info", "verification_succeeded", { channel: "instagram" });
+        return res.status(200).send(challenge);
+      } catch {
+        return json(res, 503, { error: "Instagram verification unavailable" });
+      }
+    }
     if (!env.verifyToken) {
       log("error", "verification_failed", { code: "missing_configuration" });
       return json(res, 500, { error: "Meta adapter is not configured", diagnostic: { source: "meta", code: "missing_configuration" } });
@@ -69,6 +82,9 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Invalid JSON", diagnostic: { source: "meta", code: "invalid_json" } });
   }
 
+  if (req.query?.channel === "instagram" && payload?.object !== "instagram") {
+    return json(res, 400, { error: "Unexpected object" });
+  }
   if (payload?.object === "instagram" ? !igSigned : !pageSigned) {
     return json(res, 401, { error: "Invalid signature" });
   }
