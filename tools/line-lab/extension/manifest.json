@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "希堤微旅｜真人客服擷取驗證室",
+  "version": "0.1.0",
+  "description": "隔離測試版，只處理本機測試頁的模擬回覆。無網站權限、無外傳。",
+  "action": {"default_popup":"lab.html","default_title":"希堤微旅｜隔離測試"},
+  "content_security_policy":{"extension_pages":"default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"}
+}
