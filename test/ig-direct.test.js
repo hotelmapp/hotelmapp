@@ -57,8 +57,34 @@ test("empty IG result verifies the specific subscription and checks distinct IDs
         url.includes("789/conversations")?{data:[{id:"private"}]}:{data:[]};
       return {ok:true,json:async()=>data};
     };
-    assert.deepEqual(await x.run(),{stage:"empty_subscribed",app,account:"alternate",simple:"empty",second:"present",names:["Hotel_Mapp_AI_Assistant"]});
+    assert.deepEqual(await x.run(),{stage:"empty_subscribed",app,account:"alternate",simple:"empty",second:"present",relation:app==="match"?"等於應用程式編號":"無法識別",grant:"無法核對",webhookId:false,names:["Hotel_Mapp_AI_Assistant"]});
     assert.equal(requests.length,6);
     assert.ok(requests.every(([url,m])=>m==="GET"&&!url.includes("private")));
+  }
+});
+test("IG checks distinguish account identifiers from app grants without leaking secrets or sending",async()=>{
+  for(const valid of [true,false]){
+    const x=scenario();
+    x.f.env.META_APP_SECRET="internal-sample";
+    const requests=[];
+    x.opts.fetchImpl=async(url,init)=>{
+      requests.push([url,init]);
+      if(url.startsWith("https://graph.facebook.com/"))return {ok:true,json:async()=>[{code:valid?200:400,body:JSON.stringify(valid?
+        {data:{app_id:"896137633049185",is_valid:true,scopes:["instagram_business_manage_messages"]}}:
+        {error:{message:"internal-sample",code:100}})}]};
+      return {ok:true,json:async()=>url.includes("/me?")?{...x.own,user_id:"123"}:
+        {data:url.endsWith("/subscribed_apps")?[{id:"123",subscribed_fields:["messages"]}]:[]}};
+    };
+    const result=await x.run();
+    assert.equal(result.relation,"等於設定的 IG 帳號編號");
+    assert.equal(result.webhookId,true);
+    assert.match(result.grant,valid?/應用程式符合，有效，含私訊權限/:/無法判定/);
+    assert.doesNotMatch(JSON.stringify(result),/sample/);
+    assert.ok(requests.every(([url])=>!url.includes("sample")));
+    const posts=requests.filter(([,opt])=>opt.method==="POST");
+    assert.equal(posts.length,1);
+    assert.equal(posts[0][0],"https://graph.facebook.com/v26.0/");
+    assert.equal(posts[0][1].redirect,"error");
+    assert.deepEqual(JSON.parse(posts[0][1].body.get("batch")),[{method:"GET",relative_url:"debug_token?input_token=sample"}]);
   }
 });
