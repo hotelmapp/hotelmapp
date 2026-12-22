@@ -46,16 +46,20 @@ export default async function handler(req, res) {
     return res.status(200).send(challenge);
   }
   if (req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return json(res, 405, { error: "Method not allowed" }); }
-  if (env.missing.length) {
+  if (env.missing.some(key => key !== "accessToken")) {
     log("error", "request_rejected", { code: "missing_configuration", missing: env.missing });
-    return json(res, 500, { error: "Meta adapter is not configured", diagnostic: { source: "meta", code: "missing_configuration", missing: env.missing } });
+    return json(res, 500, { error: "Meta adapter is not configured", diagnostic: { source: "meta", code: "missing_configuration" } });
   }
   let rawBody;
   try { rawBody = await rawRequestBody(req); } catch (error) {
     log("warn", "request_rejected", { code: error?.message === "body_too_large" ? "body_too_large" : "invalid_body" });
     return json(res, 413, { error: "Invalid request body", diagnostic: { source: "meta", code: "invalid_body" } });
   }
-  if (!validMetaSignature(rawBody, firstHeader(req.headers?.["x-hub-signature-256"]), env.appSecret)) {
+  const signature = firstHeader(req.headers?.["x-hub-signature-256"]);
+  const pageSigned = validMetaSignature(rawBody, signature, env.appSecret);
+  const igSecret = process.env.META_INSTAGRAM_APP_SECRET?.trim();
+  const igSigned = igSecret ? validMetaSignature(rawBody, signature, igSecret) : pageSigned;
+  if (!pageSigned && !igSigned) {
     log("warn", "request_rejected", { code: "invalid_signature", bodyBytes: rawBody.length });
     return json(res, 401, { error: "Invalid signature", diagnostic: { source: "meta", code: "invalid_signature" } });
   }
@@ -65,6 +69,9 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Invalid JSON", diagnostic: { source: "meta", code: "invalid_json" } });
   }
 
+  if (payload?.object === "instagram" ? !igSigned : !pageSigned) {
+    return json(res, 401, { error: "Invalid signature" });
+  }
   const outcomes = [];
   try {
     const service = configuredConversationService();
@@ -72,7 +79,7 @@ export default async function handler(req, res) {
     log("info", "request_verified", { object: payload?.object || "unknown", entries: Array.isArray(payload?.entry) ? payload.entry.length : 0, events: events.length, bodyBytes: rawBody.length });
     for (const item of events) outcomes.push(await processMetaEvent(item, { conversationService: service, hmacSecret: env.hmacSecret, accessToken: env.accessToken, graphVersion: env.graphVersion }));
   } catch (error) {
-    const diagnostic = { source: "meta", code: error instanceof MetaSendError ? error.code : error?.message || "event_failed", ...(error?.status ? { status: error.status } : {}), ...(error?.requestId ? { requestId: error.requestId } : {}) };
+    const diagnostic = { source: "meta", code: error instanceof MetaSendError ? error.code : "event_failed", ...(error?.status ? { status: error.status } : {}), ...(error?.requestId ? { requestId: error.requestId } : {}) };
     log("error", "event_processing_failed", diagnostic);
     return json(res, 503, { error: "Unable to process webhook event", diagnostic });
   }

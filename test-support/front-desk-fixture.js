@@ -100,7 +100,7 @@ export function fixture(channel = "line") {
   const store = new FrontDeskStore({ redis, dataKey: env.FRONT_DESK_DATA_KEY, now: () => clock.now });
   const sent = [];
   const desk = new FrontDeskService({ store, conversations, env, send: async value => { sent.push(value); return { sent: true }; } });
-  const route = { channel, recipientId: "fictional-guest-001", ...(channel === "messenger" ? { pageId: "test-page" } : {}), lastInboundAt: clock.now };
+  const route = { channel, recipientId: "fictional-guest-001", ...(channel === "instagram" ? { pageId: "123" } : channel === "messenger" ? { pageId: "test-page" } : {}), lastInboundAt: clock.now };
   const id = channel === "line" ? lineConversationId({ type: "user", userId: route.recipientId }, env.CONVERSATION_HMAC_SECRET) : metaConversationId({ platform: channel, pageId: route.pageId, senderId: route.recipientId }, env.CONVERSATION_HMAC_SECRET);
   const incoming = (message = "請問停車場在哪裡？", extra = {}) => desk.incoming({ id, channel, message, route: { ...route, lastInboundAt: clock.now }, generate: async () => ({ answer: "請至青海路的特約停車場。", metadata: {} }), send: async text => sent.push({ ai: text }), ...extra });
   const close = async (extra = {}) => { const current = await desk.detail(id); return desk.close({ id, epoch: current.control.epoch, revision: current.revision, inboundVersion: current.control.inboundVersion || 0, summary: "已提供停車位置，客人已了解。", ...extra }); };

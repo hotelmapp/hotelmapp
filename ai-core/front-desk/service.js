@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lineConversationId, metaConversationId, minimizeConversationText } from "../conversation/record.js";
 import { FrontDeskStore, FrontDeskError, deskEnabled, deskNamespace, validDeskId } from "./store.js";
 import { assertDeskConfiguration } from "./auth.js";
-import { sendMessengerText } from "../../api/meta/client.js";
+import { allowedAccount, sendMessengerText } from "../../api/meta/client.js";
 
 export const HUMAN_LABEL = "【真人櫃檯回覆】";
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -33,12 +33,17 @@ export async function preserveHumanHold({ conversations, id, channel, message, e
 }
 export const HOLD_SCRIPT = "local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end; local c=cjson.decode(raw); if c.mode=='ai' then return 0 end; c.inboundVersion=(c.inboundVersion or 0)+1; redis.call('SET',KEYS[1],cjson.encode(c)); return 1";
 export function assertReplyWindow(route, now) {
-  const windowMs = route?.channel === "messenger" ? 24 * 60 * 60_000 : 7 * 24 * 60 * 60_000;
+  const windowMs = route?.channel !== "line" ? 24 * 60 * 60_000 : 7 * 24 * 60 * 60_000;
   if (!route || !Number.isFinite(route.lastInboundAt) || route.lastInboundAt > now || now - route.lastInboundAt >= windowMs) throw new FrontDeskError("reply_window_expired", 409);
 }
 export async function sendStaffText({ route, text, requestId, env = process.env, fetchImpl = fetch }) {
-  if (route.channel === "messenger") {
-    return sendMessengerText({ recipientId: route.recipientId, text, accessToken: env.META_PAGE_ACCESS_TOKEN, graphVersion: env.META_GRAPH_API_VERSION, fetchImpl });
+  if (["messenger", "instagram"].includes(route.channel)) {
+    const ig = route.channel === "instagram";
+    const tester = ig ? env.META_INSTAGRAM_TEST_SENDER_ID : env.META_PAGE_TEST_SENDER_ID;
+    if (!allowedAccount(route.channel, route.pageId, env) || (tester && tester.trim() !== route.recipientId)) {
+      throw new FrontDeskError("channel_not_configured", 503);
+    }
+    return sendMessengerText({ channel: route.channel, pageId: route.pageId, recipientId: route.recipientId, text, accessToken: ig ? env.META_INSTAGRAM_ACCESS_TOKEN : env.META_PAGE_ACCESS_TOKEN, graphVersion: env.META_GRAPH_API_VERSION, fetchImpl });
   }
   if (route.channel !== "line" || !env.LINE_CHANNEL_ACCESS_TOKEN) throw new FrontDeskError("channel_not_configured", 503);
   const response = await fetchImpl("https://api.line.me/v2/bot/message/push", {
@@ -56,8 +61,8 @@ export class FrontDeskService {
   async register(id, route) {
     const expected = route.channel === "line"
       ? lineConversationId({ type: "user", userId: route.recipientId }, this.env.CONVERSATION_HMAC_SECRET)
-      : metaConversationId({ platform: "messenger", pageId: route.pageId, senderId: route.recipientId }, this.env.CONVERSATION_HMAC_SECRET);
-    if (id !== expected || !["line", "messenger"].includes(route.channel)) throw new FrontDeskError("invalid_conversation", 400);
+      : metaConversationId({ platform: route.channel, pageId: route.pageId, senderId: route.recipientId }, this.env.CONVERSATION_HMAC_SECRET);
+    if (id !== expected || !["line", "messenger", "instagram"].includes(route.channel)) throw new FrontDeskError("invalid_conversation", 400);
     if (!Number.isFinite(route.lastInboundAt) || route.lastInboundAt < 0 || route.lastInboundAt > this.store.now() + 30_000) throw new FrontDeskError("invalid_event_time", 400);
     await this.store.register(id, { ...route, lastInboundAt: Math.min(route.lastInboundAt, this.store.now()) });
   }
@@ -100,10 +105,10 @@ export class FrontDeskService {
     if (!control) throw new FrontDeskError("conversation_not_found", 404);
     const mode = control.mode;
     return {
-      id, channel: id.startsWith("line_") ? "line" : "messenger", control, revision: context?.revision ?? -1,
+      id, channel: id.split("_")[0], control, revision: context?.revision ?? -1,
       turns: (context?.turns || []).map(({ role, content, at, source }) => ({ role, content, at, ...(source ? { source } : {}) })),
       routeAvailable: Boolean(route),
-      replyWindowOpen: Boolean(route && this.store.now() >= route.lastInboundAt && this.store.now() - route.lastInboundAt < (route.channel === "messenger" ? 24 : 7 * 24) * 60 * 60_000),
+      replyWindowOpen: Boolean(route && this.store.now() >= route.lastInboundAt && this.store.now() - route.lastInboundAt < (route.channel !== "line" ? 24 : 7 * 24) * 60 * 60_000),
       reminder: mode !== "ai" && this.store.now() - control.takenAt > 30 * 60_000
     };
   }
@@ -118,7 +123,7 @@ export class FrontDeskService {
         if (!values[i * 2]) continue;
         const control = JSON.parse(values[i * 2]), context = values[i * 2 + 1] ? JSON.parse(values[i * 2 + 1]) : null;
         const last = context && Date.parse(context.expiresAt) > this.store.now() ? context.turns?.at(-1) : null;
-        items.push({ id: batch[i], channel: batch[i].startsWith("line_") ? "line" : "messenger", control, reminder: control.mode !== "ai" && this.store.now() - control.takenAt > 30 * 60_000, preview: last?.content?.slice(0, 100) || "對話內容已過期，請在原平台確認", lastAt: last?.at || null });
+        items.push({ id: batch[i], channel: batch[i].split("_")[0], control, reminder: control.mode !== "ai" && this.store.now() - control.takenAt > 30 * 60_000, preview: last?.content?.slice(0, 100) || "對話內容已過期，請在原平台確認", lastAt: last?.at || null });
       }
     }
     return items;
@@ -166,7 +171,7 @@ export class FrontDeskService {
     const acquired = await this.store.transition("begin_close", id, { token, epoch, inboundVersion });
     if (acquired !== "ok") throw new FrontDeskError(acquired === "busy" ? "conversation_busy" : acquired === "new_messages_arrived" ? acquired : "stale_state");
     try {
-      await this.conversations.append(id, id.startsWith("line_") ? "line" : "messenger", [{
+      await this.conversations.append(id, id.split("_")[0], [{
         role: "assistant", source: "staff_note", content: "【櫃檯處理摘要：僅作對話背景，不是新的飯店規則】" + minimizeConversationText(summary)
       }], { handoff: { state: "none" }, expectedRevision: revision });
       const result = await this.store.transition("complete_close", id, { token, epoch, inboundVersion });

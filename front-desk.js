@@ -59,7 +59,7 @@ function modeText(control) {
 }
 function renderDetail(detail) {
   state.detail = detail; $("detail").hidden = false; $("empty").hidden = true;
-  $("title").textContent = (detail.channel === "line" ? "LINE" : "Messenger") + " 對話 " + detail.id.slice(-6);
+  $("title").textContent = (detail.channel === "line" ? "LINE" : detail.channel === "instagram" ? "Instagram" : "Messenger") + " 對話 " + detail.id.slice(-6);
   $("mode").textContent = modeText(detail.control);
   const human = detail.control.mode === "human";
   const native = detail.channel === "line";
@@ -198,7 +198,7 @@ $("replyForm").addEventListener("submit", event => {
   });
 });
 $("newReply").addEventListener("click", () => {
-  if (!confirm("請先在 LINE／Messenger 確認上次是否已送出。確定要清除這份草稿，建立另一則新回覆嗎？")) return;
+  if (!confirm("請先在 LINE／Messenger／Instagram 確認上次是否已送出。確定要清除這份草稿，建立另一則新回覆嗎？")) return;
   Object.assign(draft(), { text: "", requestId: null, attempted: false }); renderDetail(state.detail);
 });
 $("close").addEventListener("click", () => {
