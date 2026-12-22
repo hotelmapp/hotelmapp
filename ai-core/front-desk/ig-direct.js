@@ -53,6 +53,9 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
       const sameApp=subscriptions.some(a=>knownApps.includes(String(a.id)));
       const identifiable=subscriptions.every(a=>typeof a.id==="string" && /^\d+$/.test(a.id));
       const app=sameApp?"match":identifiable?"other":"unknown";
+      // App display names only, in the authenticated result, never in logs.
+      const names=[...new Set(subscriptions.map(a=>a.name).filter(n=>typeof n==="string" &&
+        /^[\p{L}\p{N} ._-]{1,64}$/u.test(n) && !/[A-Za-z0-9]{24,}/.test(n)))].slice(0,4);
       const account=pageId==="17841417086675169"?"match":"alternate";
       const summary=async id=>{
         try {
@@ -62,7 +65,7 @@ export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answe
       };
       const alternate=own.find(id=>id!==pageId);
       const [simple,second]=await Promise.all([summary(pageId),alternate?summary(alternate):"same"]);
-      return {stage:"empty_subscribed",app,account,simple,second};
+      return {stage:"empty_subscribed",app,account,simple,second,names};
     }
     const isPeer=u=>u.username==="glen9995" && !own.includes(u.id) &&
       typeof u.id==="string" && /^[1-9]\d+$/.test(u.id);
