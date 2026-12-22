@@ -7,8 +7,8 @@ import { hotelKnowledge } from "../knowledge.js";
 
 const hash = s => createHash("sha256").update(s).digest("hex");
 // Fixed, manager-authorized historical fixture. Never accept IDs or text from the client.
-const fixture = "33e7233a4af4a2c271986fdc0c09e3c48541f7e9f3f3e7bd4493bd148124b9ff";
-const start = Date.parse("2026-12-22T17:38:00+08:00");
+const fixture = "d9c6931c67c826d9388843a64f7bad52bc84c77e272f2c8c2432489f62ab1a5f";
+const start = Date.parse("2026-12-22T21:35:00+08:00");
 const end = start + 23 * 3600000;
 const question = "請問最早幾點可以入住？";
 export async function runDirect(desk, env, {fetchImpl=fetch, now=Date.now, answer=answerGuestMessage, expected=fixture}={}) {
