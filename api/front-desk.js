@@ -6,6 +6,8 @@ import { assertDeskOrigin, authenticateDesk, deskCookie, loginDesk, logoutDesk }
 
 export const config = { maxDuration: 30 };
 const FIELDS = {
+  review_status: ["action","sample"],
+  review_profile: ["action"],
   instagram_direct: ["action"],
   instagram_probe: ["action"],
   instagram_setup: ["action"],
@@ -29,6 +31,14 @@ export function createFrontDeskHandler({ env = process.env, createService = () =
       if (!fields || Object.keys(body).some(key => !fields.includes(key))) throw new FrontDeskError("invalid_request", 400);
       const desk = createService();
       if (!desk) throw new FrontDeskError("front_desk_disabled", 503);
+      if (body.action === "review_status") {
+        const { demoStatus } = await import("../ai-core/front-desk/ig-review.js");
+        return res.status(200).json(await demoStatus(desk.store,env,body.sample));
+      }
+      if (body.action === "review_profile") {
+        const { checkReview } = await import("../ai-core/front-desk/ig-review.js");
+        return res.status(200).json(await checkReview(desk.store,env));
+      }
       if (body.action === "login") {
         const token = await loginDesk(body.password, desk.store, env);
         res.setHeader("Set-Cookie", deskCookie(token));
