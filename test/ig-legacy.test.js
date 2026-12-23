@@ -68,3 +68,10 @@ test("authorized test followed by the known greeting only",async()=>{
  assert.equal((await f.run("legacy_once")).stage,"accepted");
  assert.equal(f.posts.length,1);
 });
+for(const mode of ["welcome","denied","stranger","permission","account"])test("read-only diagnostic "+mode,async()=>{
+ const f=fixture(mode); const x=await f.run("legacy_check");
+ assert.equal(f.posts.length,0);assert.doesNotMatch(JSON.stringify(x),/sensitive|glen9995|HM-OLD|9876/);
+ if(mode==="welcome")assert.deepEqual(x.checks,["飯店回覆可讀","測試者來訊可讀"]);
+ if(mode==="denied")assert.match(x.checks[0],/23 .*capability/);
+ if(mode==="stranger")assert.equal(x.stage,"no_peer");
+});
