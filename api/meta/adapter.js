@@ -39,6 +39,13 @@ export async function processMetaEvent({ event, pageId, channel = "messenger" },
   const ig = channel === "instagram";
   const tester = ig ? env.META_INSTAGRAM_TEST_SENDER_ID : env.META_PAGE_TEST_SENDER_ID;
   const probeMode = ig && tester === IG_TEST_HOLD;
+  if (ig && /^HM-(REVIEW|DEMO)-/.test(message.text)) {
+    if (!probeMode || !conversationService?.store || !hmacSecret) return {outcome:"ignored"};
+    const desk = suppliedDesk === undefined ? frontDeskService(conversationService,env) : suppliedDesk;
+    if (!desk) return {outcome:"ignored"};
+    const {reviewDM} = await import("../../ai-core/front-desk/ig-review.js");
+    return reviewDM({store:desk.store,env,event,send,fetchImpl});
+  }
   if (probeMode && !message.text.startsWith("HM-IG-")) return { outcome: "ignored" };
   if (!probeMode && tester && sender !== tester.trim()) return { outcome: "ignored" };
   if (ig && !probeMode && message.text.startsWith("HM-IG-")) return { outcome: "ignored" };
