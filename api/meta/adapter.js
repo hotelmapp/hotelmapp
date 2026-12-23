@@ -50,6 +50,21 @@ export async function processMetaEvent({ event, pageId, channel = "messenger" },
     if (!desk || !env.META_INSTAGRAM_APP_SECRET?.trim()) return { outcome: "ignored" };
     const question = await consumeProbe(desk.store, env, message.text.trim());
     if (!question) return { outcome: "ignored" };
+    // A valid challenge alone is insufficient. Fail closed on profile errors.
+    if (!/^[1-9]\d{0,30}$/.test(sender)) return { outcome: "ignored" };
+    try {
+      const profile = await fetchImpl("https://graph.instagram.com/v26.0/" + sender + "?fields=id,username", {
+        headers: { Authorization: "Bearer " + accessToken }, redirect: "error", signal: AbortSignal.timeout(4000)
+      });
+      const user = await profile.json();
+      if (!profile.ok || user?.error || user?.id !== sender || user?.username !== "glen9995") {
+        logger.info?.("[ig-probe] profile_unverified");
+        return { outcome: "ignored" };
+      }
+    } catch {
+      logger.info?.("[ig-probe] profile_unavailable");
+      return { outcome: "ignored" };
+    }
     message = { ...message, text: question };
   }
   const conversationId = metaConversationId({ platform: channel, pageId, senderId: event.sender.id }, hmacSecret);
