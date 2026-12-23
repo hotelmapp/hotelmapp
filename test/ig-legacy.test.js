@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {legacyTest} from "../ai-core/front-desk/ig-legacy.js";
+import {createFrontDeskHandler} from "../api/front-desk.js";
+const page="1823476247880372", own={id:"17841403895746062",username:"hotelmapp"},peer={id:"9876",username:"glen9995"};
+const now=()=>Date.parse("2026-12-24T00:00Z");
+function fixture(mode){
+  let cache, phrase, posts=[];
+  const env={META_INSTAGRAM_ACCOUNT_ID:"17841417086675169",META_PAGE_ACCESS_TOKEN:"page-test",META_INSTAGRAM_ACCESS_TOKEN:"new-ig"};
+  const store={key:(a,b)=>a+b,command:async([op,...args])=>{
+    if(op==="SET"){cache=args[1];return "OK"}
+    if(op==="GET")return cache;
+    if(op==="EVAL"&&cache&&cache===args.at(-1)){cache=null;return 1}
+    return 0;
+  }};
+  async function http(url,o){
+    assert.ok(url.startsWith("https://graph.facebook.com/v26.0/"));
+    assert.equal(o.headers.Authorization,"Bearer page-test");
+    const ok=x=>({ok:true,json:async()=>x});
+    if(url.includes("/me?"))return ok({id:mode==="page"?"1":page,instagram_business_account:mode==="account"?{...own,id:env.META_INSTAGRAM_ACCOUNT_ID}:own});
+    if(mode==="permission")return ok({error:{code:190,message:"sensitive"}});
+    if(url.includes("conversations?")){
+      const t={id:"thread",participants:{data:[own,mode==="stranger"?{...peer,username:"other"}:peer]}};
+      return ok({data:mode==="ambiguous"?[t,t]:[t]});
+    }
+    if(url.includes("thread?"))return ok({id:"thread",messages:{data:[{id:"message",message:mode==="text"?"incorrect":phrase,from:mode==="direction"?own:peer,to:{data:[mode==="target"?peer:own]},created_time:new Date(now()-(mode==="late"?600001:10)).toISOString()}]}});
+    assert.equal(url,"https://graph.facebook.com/v26.0/"+page+"/messages");
+    posts.push(JSON.parse(o.body));
+    return ok({recipient_id:peer.id,message_id:"sent"});
+  }
+  const run=action=>legacyTest(store,env,action,{now,http,answer:async()=>mode==="answer"?"error":"下午 3 點入住"});
+  return {env,posts,run,async start(){const r=await run("legacy_begin");phrase=r.phrase;return r}};
+}
+test("old IG: concurrent check consumes only one challenge; no replay",async()=>{
+ const f=fixture();assert.equal((await f.start()).stage,"ready");
+ const rs=await Promise.all([f.run("legacy_once"),f.run("legacy_once")]);
+ assert.equal(rs.filter(x=>x.stage==="accepted").length,1);
+ assert.equal((await f.run("legacy_once")).stage,"expired");
+ assert.deepEqual(f.posts,[{recipient:{id:peer.id},message:{text:"【AI 小幫手】\n下午 3 點入住"}}]);
+});
+for(const mode of ["page","account","permission","stranger","ambiguous","text","late","target","direction","answer"])test("old IG rejects "+mode,async()=>{
+ const f=fixture(mode),a=await f.start();
+ const r=a.stage==="ready"?await f.run("legacy_once"):a;
+ assert.notEqual(r.stage,"accepted");assert.equal(f.posts.length,0);
+ assert.ok(!JSON.stringify(r).includes("sensitive"));
+});
+test("old IG: preview blocked",async()=>{
+ const f=fixture();f.env.VERCEL_ENV="preview";assert.equal((await f.start()).stage,"disabled");
+});
+test("old IG action rejects custom recipients and unauthenticated access",async()=>{
+ const h=createFrontDeskHandler({env:{},createService:()=>({store:{}})});
+ for(const body of [{action:"legacy_begin"},{action:"legacy_once",recipient:"x"}]){
+ const res={setHeader(){},status(n){this.n=n;return this},json(){}};
+ await h({method:"POST",headers:{origin:"https://hotelmapp.vercel.app",host:"hotelmapp.vercel.app","content-type":"application/json"},body},res);
+ assert.ok(res.n>=400);
+ }
+});
