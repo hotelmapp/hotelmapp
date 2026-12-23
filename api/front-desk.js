@@ -8,7 +8,7 @@ export const config = { maxDuration: 30 };
 const FIELDS = {
   review_status: ["action","sample"],
   review_profile: ["action"],
-  legacy_check: ["action"], legacy_begin: ["action"], legacy_once: ["action"],
+  legacy_arm: ["action"], legacy_check: ["action"], legacy_begin: ["action"], legacy_once: ["action"],
   instagram_direct: ["action"],
   instagram_probe: ["action"],
   instagram_setup: ["action"],
@@ -46,7 +46,7 @@ export function createFrontDeskHandler({ env = process.env, createService = () =
         return res.status(200).json({ authenticated: true });
       }
       await authenticateDesk(req, desk.store, env);
-      if (body.action === "legacy_check" || body.action === "legacy_begin" || body.action === "legacy_once") {
+      if (body.action === "legacy_arm" || body.action === "legacy_check" || body.action === "legacy_begin" || body.action === "legacy_once") {
         const { legacyTest } = await import("../ai-core/front-desk/ig-legacy.js");
         return res.status(200).json(await legacyTest(desk.store,env,body.action));
       }

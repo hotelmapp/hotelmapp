@@ -193,3 +193,20 @@ test("IG-only callback refuses signed Facebook events", async t => {
   await handler({...signedRequest({object:"page",entry:[]}),query:{channel:"instagram"}},response);
   assert.equal(response.statusCode,400);
 });
+
+test("legacy callback rejects cross-signature, mixed and page batches; guest has no side effects",async t=>{
+  await environment(t);
+  const key="META_INSTAGRAM_APP_SECRET",old=process.env[key];
+  process.env[key]="ig-secret";
+  t.after(()=>old===undefined?delete process.env[key]:process.env[key]=old);
+  const entry={id:"17841403895746062",messaging:[{message:{text:"Hi"}}]};
+  for(const [object,entries,secret,status] of [
+    ["instagram",[entry],"ig-secret",401],["page",[entry],"app-secret",400],
+    ["instagram",[entry,{id:"17841417086675169"}],"app-secret",400],
+    ["instagram",[entry],"app-secret",200]]){
+    const r=recorder();
+    await handler({...signedRequest({object,entry:entries},secret),query:{channel:"legacy"}},r);
+    assert.equal(r.statusCode,status);
+    if(status===200)assert.equal(r.body.processed,0);
+  }
+});
