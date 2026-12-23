@@ -35,7 +35,7 @@ function fixture(mode){
     posts.push(JSON.parse(o.body));
     return ok({recipient_id:peer.id,message_id:"sent"});
   }
-  const run=action=>legacyTest(store,env,action,{now,http,answer:async()=>mode==="answer"?"error":"下午 3 點入住"});
+  const run=(action,event)=>legacyTest(store,env,action,{event,now,http,answer:async()=>mode==="answer"?"error":"下午 3 點入住"});
   return {env,posts,run,async start(){const r=await run("legacy_begin");phrase=r.phrase;return r}};
 }
 test("old IG: concurrent check consumes only one challenge; no replay",async()=>{
@@ -74,4 +74,21 @@ for(const mode of ["welcome","denied","stranger","permission","account"])test("r
  if(mode==="welcome")assert.deepEqual(x.checks,["飯店回覆可讀","測試者來訊可讀"]);
  if(mode==="denied")assert.match(x.checks[0],/23 .*capability/);
  if(mode==="stranger")assert.equal(x.stage,"no_peer");
+});
+
+for(const mode of ["ok","stranger","ambiguous","answer"])test("legacy live isolation "+mode,async()=>{
+  const f=fixture(mode);
+  const {phrase}=await f.run("legacy_arm");
+  assert.match(phrase,/^HM-LIVE-OLD-/);
+  const message={text:phrase,mid:"mid"};
+  const event={message,sender:peer,recipient:own,timestamp:now()};
+  for(const override of [{sender:{id:"666"}},{recipient:{id:f.env.META_INSTAGRAM_ACCOUNT_ID}},
+    {timestamp:now()-600001},{message:{...message,is_echo:true}},{message:{...message,is_deleted:true}},
+    {message:{...message,text:"請問最早幾點可以入住？"}},{message:{...message,text:phrase.replace("LIVE-","")}}]){
+    assert.notEqual((await f.run("legacy_live",{...event,...override})).stage,"accepted");
+  }
+  assert.equal(f.posts.length,0);
+  await Promise.all([1,2].map(()=>f.run("legacy_live",event)));
+  assert.equal(f.posts.length,mode==="ok"?1:0);
+  if(f.posts.length)assert.equal(f.posts[0].recipient.id,peer.id);
 });

@@ -302,26 +302,28 @@ if ($("igDirect") && Date.now() < Date.parse("2026-12-23T23:35:00+08:00")) {
   });
 }
 
-async function legacyProbe(begin) {
+async function legacyProbe(begin,live=false) {
   const start=$("oldStart"), once=$("oldOnce"), phrase=$("oldPhrase"), out=$("oldStatus");
   if(!state.authenticated||start.disabled||once.disabled)return;
-  start.disabled=once.disabled=true;
+  $("oldLive").disabled=start.disabled=once.disabled=true;
   if(begin){once.hidden=phrase.hidden=true;phrase.value="";}
   out.textContent="正在核對舊 IG…";
   try{
-    const r=await api(begin?"legacy_begin":"legacy_once");
+    const r=await api(live?"legacy_arm":begin?"legacy_begin":"legacy_once");
     if(!state.authenticated)return;
     const labels={ready:"授權檢查通過。請用個人 IG 傳送下方整句至舊 IG。",account:"無法讀取粉專綁定",permission:"無法確認舊 IG 私訊權限",mismatch:"粉專或舊 IG 不符",disabled:"測試未開放",store:"測試句建立失敗",thread:"無法查詢對話",message:"無法取得測試訊息清單",latest:"無法讀取最新訊息",inbound:"無法核對測試句",no_peer:"找不到唯一的測試對話",no_match:"最新訊息、時間或方向不符",expired:"已過期或已使用",claim:"無法確認驗證狀態",answer:"回覆未通過檢查",accepted:"Meta 已接受回覆，請至個人 IG 查收。",send:"未確認送達，請勿重送",uncertain:"回執不完整，請勿重送"};
     const why={review:"審核限制",tools:"訊息存取設定",permission:"權限不足",capability:"應用程式功能限制"};
     out.textContent=[labels[r.stage]||"未確認",r.code,r.sub,why[r.reason]].filter(Boolean).join(" · ");
     if(begin&&r.stage==="ready"){
-      phrase.value=r.phrase;phrase.hidden=once.hidden=false;phrase.select();
+      phrase.value=r.phrase;phrase.hidden=false;once.hidden=live;phrase.select();
+      if(live)out.textContent="請用 @glen9995 傳送整句到 @hotelmapp，等候即時回覆，不需按核對。";
     }else if(!["no_peer","no_match","thread","message"].includes(r.stage)){
       once.hidden=phrase.hidden=true;phrase.value="";
     }
   }catch{once.hidden=true;out.textContent="未確認結果，請先查看 IG，勿重送。"}
-  finally{start.disabled=once.disabled=false;}
+  finally{$("oldLive").disabled=start.disabled=once.disabled=false;}
 }
+$("oldLive")?.addEventListener("click",()=>legacyProbe(true,true));
 $("oldStart")?.addEventListener("click",()=>legacyProbe(true));
 $("oldOnce")?.addEventListener("click",()=>legacyProbe(false));
 

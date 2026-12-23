@@ -1,4 +1,4 @@
-import { verifySetupCode } from "../../ai-core/front-desk/ig-setup.js";
+import { IG_TEST_HOLD, verifySetupCode } from "../../ai-core/front-desk/ig-setup.js";
 import { frontDeskService } from "../../ai-core/front-desk/service.js";
 import { configuredConversationService } from "../../ai-core/conversation/runtime.js";
 import { MetaSendError } from "./client.js";
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const env = metaConfiguration();
   if (req.method === "GET") {
-    if (req.query?.channel === "instagram") {
+    if (["instagram","legacy"].includes(req.query?.channel)) {
       try {
         const desk = frontDeskService(configuredConversationService());
         const challenge = desk && await verifySetupCode(desk.store, process.env, req.query);
@@ -82,12 +82,39 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Invalid JSON", diagnostic: { source: "meta", code: "invalid_json" } });
   }
 
+  // Facebook Login has its own app signature and IG callback. Never fall
+  // through to Messenger or Instagram Login, including on mixed batches.
+  if (req.query?.channel === "legacy") {
+    if (!pageSigned) return json(res,401,{error:"Invalid signature"});
+    if (payload?.object !== "instagram" || !Array.isArray(payload.entry) ||
+        payload.entry.some(e => e?.id !== "17841403895746062")) {
+      return json(res,400,{error:"Unexpected account"});
+    }
+    let processed=0;
+    for (const entry of payload.entry) {
+      if (!Array.isArray(entry.messaging)) continue;
+      for (const event of entry.messaging) {
+        if (typeof event?.message?.text !== "string" || !event.message.text.startsWith("HM-LIVE-OLD-")) continue;
+        try {
+          const desk=frontDeskService(configuredConversationService());
+          if (!desk) continue;
+          const {legacyTest}=await import("../../ai-core/front-desk/ig-legacy.js");
+          const result=await legacyTest(desk.store,process.env,"legacy_live",{event});
+          log("info","legacy_probe",{stage:result.stage,code:result.code});
+          if (result.stage==="accepted") processed++;
+        } catch { log("warn","legacy_probe_failed"); }
+      }
+    }
+    return json(res,200,{ok:true,processed});
+  }
   if (req.query?.channel === "instagram" && payload?.object !== "instagram") {
     return json(res, 400, { error: "Unexpected object" });
   }
   if (payload?.object === "instagram" ? !igSigned : !pageSigned) {
     return json(res, 401, { error: "Invalid signature" });
   }
+  if (payload?.object==="instagram" && process.env.META_INSTAGRAM_ACCOUNT_ID?.trim()==="17841417086675169"
+      && process.env.META_INSTAGRAM_TEST_SENDER_ID!==IG_TEST_HOLD) return json(res,200,{ok:true,processed:0});
   const outcomes = [];
   try {
     const service = configuredConversationService();
