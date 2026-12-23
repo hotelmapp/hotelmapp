@@ -440,11 +440,23 @@ test("IG internal probe requires login and explicit hold, allows one fixed quest
     if (f.memory.get(args[3])!==args[4]) return 0;
     f.memory.data.delete(args[3]); return 1;
   };
+  let profile = {id:"456",username:"glen9995"};
   const send = async text => processMetaEvent({channel:"instagram",pageId:"123",event:{
-    sender:{id:f.route.recipientId},recipient:{id:"123"},timestamp:f.clock.now,message:{mid:randomUUID(),text}
+    sender:{id:"456"},recipient:{id:"123"},timestamp:f.clock.now,message:{mid:randomUUID(),text}
   }},{desk:f.desk,env:f.env,hmacSecret:f.env.CONVERSATION_HMAC_SECRET,conversationService:f.conversations,
+    fetchImpl: async (url,init)=>{
+      assert.equal(url,"https://graph.instagram.com/v26.0/456?fields=id,username");
+      assert.equal(init.headers.Authorization,"Bearer ig-only");
+      if(!profile) throw Error("unavailable");
+      return {ok:true,json:async()=>profile};
+    },
     logger:{},answer:async question=>{assert.equal(question,"請問最早幾點可以入住？");return "15:00";},
     send:async msg=>f.sent.push(msg.text)});
+  for (profile of [null,{}, {id:"456",username:"other"}, {id:"999",username:"glen9995"}]) {
+    assert.equal((await send(await getPhrase())).outcome,"ignored");
+    assert.equal(f.sent.length,0);
+  }
+  profile = {id:"456",username:"glen9995"};
   const old = await getPhrase(), phrase = await getPhrase();
   assert.match(phrase,/^HM-IG-[a-f0-9]{24} /);
   for (const text of ["一般訊息",old,phrase+" changed"]) assert.equal((await send(text)).outcome,"ignored");
