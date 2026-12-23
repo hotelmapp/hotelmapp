@@ -36,6 +36,10 @@ function loggedIn(value) {
   if (!value) {
     clearIG();
     resetProbe();
+    if ($("oldPhrase")) {
+      $("oldPhrase").value=""; $("oldPhrase").hidden=$("oldOnce").hidden=true;
+      $("oldStatus").textContent="";
+    }
     state.generation++; state.selected = null; state.detail = null; state.drafts.clear();
     $("inbox").replaceChildren(); $("transcript").replaceChildren(); $("reply").value = ""; $("summary").value = "";
     $("detail").hidden = true; $("empty").hidden = false;
@@ -297,3 +301,25 @@ if ($("igDirect") && Date.now() < Date.parse("2026-12-23T23:35:00+08:00")) {
     } catch { out.textContent="未確認結果，請勿重送"; }
   });
 }
+
+async function legacyProbe(begin) {
+  const start=$("oldStart"), once=$("oldOnce"), phrase=$("oldPhrase"), out=$("oldStatus");
+  if(!state.authenticated||start.disabled||once.disabled)return;
+  start.disabled=once.disabled=true;
+  if(begin){once.hidden=phrase.hidden=true;phrase.value="";}
+  out.textContent="正在核對舊 IG…";
+  try{
+    const r=await api(begin?"legacy_begin":"legacy_once");
+    if(!state.authenticated)return;
+    const labels={ready:"授權檢查通過。請用個人 IG 傳送下方整句至舊 IG。",account:"無法讀取粉專綁定",permission:"無法確認舊 IG 私訊權限",mismatch:"粉專或舊 IG 不符",disabled:"測試未開放",store:"測試句建立失敗",thread:"無法查詢對話",message:"無法讀取測試訊息",no_peer:"找不到唯一的測試對話",no_match:"最新訊息、時間或方向不符",expired:"已過期或已使用",claim:"無法確認驗證狀態",answer:"回覆未通過檢查",accepted:"Meta 已接受回覆，請至個人 IG 查收。",send:"未確認送達，請勿重送",uncertain:"回執不完整，請勿重送"};
+    out.textContent=(labels[r.stage]||"未確認")+" "+(r.code||"");
+    if(begin&&r.stage==="ready"){
+      phrase.value=r.phrase;phrase.hidden=once.hidden=false;phrase.select();
+    }else if(!["no_peer","no_match","thread","message"].includes(r.stage)){
+      once.hidden=phrase.hidden=true;phrase.value="";
+    }
+  }catch{once.hidden=true;out.textContent="未確認結果，請先查看 IG，勿重送。"}
+  finally{start.disabled=once.disabled=false;}
+}
+$("oldStart")?.addEventListener("click",()=>legacyProbe(true));
+$("oldOnce")?.addEventListener("click",()=>legacyProbe(false));
