@@ -53,15 +53,26 @@ export async function legacyTest(store,env,action,{http=fetch,now=Date.now,answe
     if(matches.length!==1||!matches[0].id)return {stage:"no_peer"};
     const t=matches[0],peer=t.participants.data.find(p=>p.username===tester);
     stage="message";
-    const thread=await graph(encodeURIComponent(t.id)+"?fields=messages.limit(2)%7Bid,from,to,created_time,message%7D");
-    const [latest,previous]=thread.messages?.data||[];
+    const thread=await graph(encodeURIComponent(t.id)+"?fields=messages.limit(2)%7Bid%7D");
+    if(thread.id!==t.id)return {stage:"no_match"};
+    const ids=thread.messages?.data||[];
+    async function read(index){
+      const mid=ids[index]?.id;
+      if(typeof mid!=="string"||!mid||mid==="."||mid==="..")return null;
+      const msg=await graph(encodeURIComponent(mid)+"?fields=id,from,to,created_time,message");
+      return msg.id===mid?msg:null;
+    }
+    stage="latest";
+    const latest=await read(0);
+    if(!latest)return {stage:"no_match"};
     // Only the previously observed house greeting can follow a valid test.
     const greeting=latest?.from?.id===legacy&&latest.to?.data?.length===1&&
       latest.to.data[0].id===peer.id&&typeof latest.message==="string"&&
-      /^您好glen9995[っつッ()´｀\x60▽゜°＾♡~～・^ᐛˊˋᴗᵕ◕‿•。ωー]{0,18}歡迎光臨希堤微旅[~～]小旅人已收到您的訊息，將會盡快給您回覆[！!]歡迎先參考我們的官網房型介紹👉http:\/\/www\.hotelm\.com\.tw\/$/.test(latest.message.replace(/\s/g,""))&&
-      Date.parse(latest.created_time)>=Date.parse(previous?.created_time)&&
-      Date.parse(latest.created_time)-Date.parse(previous?.created_time)<=60000;
-    const m=greeting?previous:latest,age=now()-Date.parse(m?.created_time);
+      /^您好glen9995[っつッ()´｀\x60▽゜°＾♡~～・^ᐛˊˋᴗᵕ◕‿•。ωー]{0,18}歡迎光臨希堤微旅[~～]小旅人已收到您的訊息，將會盡快給您回覆[！!]歡迎先參考我們的官網房型介紹👉http:\/\/www\.hotelm\.com\.tw\/$/.test(latest.message.replace(/\s/g,""));
+    stage="inbound";
+    const m=greeting?await read(1):latest,age=now()-Date.parse(m?.created_time);
+    const gap=Date.parse(latest.created_time)-Date.parse(m?.created_time);
+    if(!(gap>=0&&gap<=60000))return {stage:"no_match"};
     if(thread.id!==t.id||!m?.id||m.from?.id!==peer.id||m.from.username!==tester||
        m.to?.data?.length!==1||m.to.data[0].id!==legacy||!(age>=0&&age<600000)||
        typeof m.message!=="string"||hash(m.message)!==expected)return {stage:"no_match"};

@@ -24,7 +24,13 @@ function fixture(mode){
       const t={id:"thread",participants:{data:[own,mode==="stranger"?{...peer,username:"other"}:peer]}};
       return ok({data:mode==="ambiguous"?[t,t]:[t]});
     }
-    if(url.includes("thread?"))return ok({id:"thread",messages:{data:[...(["welcome","human","wrong"].includes(mode)?[{from:own,to:{data:[mode==="wrong"?own:peer]},created_time:new Date(now()).toISOString(),message:mode==="human"?"已回覆":"您好glen9995(っ´▽｀)っ歡迎光臨希堤微旅～ 小旅人已收到您的訊息，將會盡快給您回覆！ 歡迎先參考我們的官網房型介紹 👉 http://www.hotelm.com.tw/"}]:[]),{id:"message",message:mode==="text"?"incorrect":phrase,from:mode==="direction"?own:peer,to:{data:[mode==="target"?peer:own]},created_time:new Date(now()-(mode==="late"?600001:10)).toISOString()}]}});
+    const items=[...(["welcome","human","wrong"].includes(mode)?[{id:"greeting",from:own,to:{data:[mode==="wrong"?own:peer]},created_time:new Date(now()).toISOString(),message:mode==="human"?"已回覆":"您好glen9995(っ´▽｀)っ歡迎光臨希堤微旅～ 小旅人已收到您的訊息，將會盡快給您回覆！ 歡迎先參考我們的官網房型介紹 👉 http://www.hotelm.com.tw/"}]:[]),{id:"message",message:mode==="text"?"incorrect":phrase,from:mode==="direction"?own:peer,to:{data:[mode==="target"?peer:own]},created_time:new Date(now()-(mode==="late"?600001:10)).toISOString()}];
+    if(url.includes("thread?"))return ok({id:"thread",messages:{data:items.map(({id})=>({id}))}});
+    if(url.includes("greeting?")||url.includes("message?")){
+      if(mode==="denied")return ok({error:{code:23,message:"application capability"}});
+      if(mode==="swapped")return ok({...items[0],id:"other"});
+      return ok(items.find(x=>url.includes("/"+x.id+"?")));
+    }
     assert.equal(url,"https://graph.facebook.com/v26.0/"+page+"/messages");
     posts.push(JSON.parse(o.body));
     return ok({recipient_id:peer.id,message_id:"sent"});
@@ -39,7 +45,7 @@ test("old IG: concurrent check consumes only one challenge; no replay",async()=>
  assert.equal((await f.run("legacy_once")).stage,"expired");
  assert.deepEqual(f.posts,[{recipient:{id:peer.id},message:{text:"【AI 小幫手】\n下午 3 點入住"}}]);
 });
-for(const mode of ["human","wrong","page","account","permission","stranger","ambiguous","text","late","target","direction","answer"])test("old IG rejects "+mode,async()=>{
+for(const mode of ["denied","swapped","human","wrong","page","account","permission","stranger","ambiguous","text","late","target","direction","answer"])test("old IG rejects "+mode,async()=>{
  const f=fixture(mode),a=await f.start();
  const r=a.stage==="ready"?await f.run("legacy_once"):a;
  assert.notEqual(r.stage,"accepted");assert.equal(f.posts.length,0);
