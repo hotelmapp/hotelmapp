@@ -324,3 +324,14 @@ async function legacyProbe(begin) {
 }
 $("oldStart")?.addEventListener("click",()=>legacyProbe(true));
 $("oldOnce")?.addEventListener("click",()=>legacyProbe(false));
+
+$("oldCheck")?.addEventListener("click",async()=>{
+  const btn=$("oldCheck"),out=$("oldStatus");
+  if(!state.authenticated||btn.disabled)return;
+  btn.disabled=true;out.textContent="權限診斷中…";
+  try{
+    const d=await api("legacy_check");
+    if(state.authenticated)out.textContent="唯讀診斷 · "+(d.checks||[d.stage,d.code,d.detail]).filter(Boolean).join(" / ");
+  }catch{out.textContent="無法完成權限診斷";}
+  finally{btn.disabled=false}
+});
