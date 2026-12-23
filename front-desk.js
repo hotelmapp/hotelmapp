@@ -311,7 +311,7 @@ async function legacyProbe(begin) {
   try{
     const r=await api(begin?"legacy_begin":"legacy_once");
     if(!state.authenticated)return;
-    const labels={ready:"授權檢查通過。請用個人 IG 傳送下方整句至舊 IG。",account:"無法讀取粉專綁定",permission:"無法確認舊 IG 私訊權限",mismatch:"粉專或舊 IG 不符",disabled:"測試未開放",store:"測試句建立失敗",thread:"無法查詢對話",message:"無法讀取測試訊息",no_peer:"找不到唯一的測試對話",no_match:"最新訊息、時間或方向不符",expired:"已過期或已使用",claim:"無法確認驗證狀態",answer:"回覆未通過檢查",accepted:"Meta 已接受回覆，請至個人 IG 查收。",send:"未確認送達，請勿重送",uncertain:"回執不完整，請勿重送"};
+    const labels={ready:"授權檢查通過。請用個人 IG 傳送下方整句至舊 IG。",account:"無法讀取粉專綁定",permission:"無法確認舊 IG 私訊權限",mismatch:"粉專或舊 IG 不符",disabled:"測試未開放",store:"測試句建立失敗",thread:"無法查詢對話",message:"無法取得測試訊息清單",latest:"無法讀取最新訊息",inbound:"無法核對測試句",no_peer:"找不到唯一的測試對話",no_match:"最新訊息、時間或方向不符",expired:"已過期或已使用",claim:"無法確認驗證狀態",answer:"回覆未通過檢查",accepted:"Meta 已接受回覆，請至個人 IG 查收。",send:"未確認送達，請勿重送",uncertain:"回執不完整，請勿重送"};
     const why={review:"審核限制",tools:"訊息存取設定",permission:"權限不足",capability:"應用程式功能限制"};
     out.textContent=[labels[r.stage]||"未確認",r.code,r.sub,why[r.reason]].filter(Boolean).join(" · ");
     if(begin&&r.stage==="ready"){
