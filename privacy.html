@@ -16,9 +16,9 @@ footer{font-size:.92em;padding-top:0}summary{cursor:pointer;font-weight:650}deta
 </style>
 </head>
 <body>
-<header><div><small>HOTEL MAPP · TAICHUNG</small><h1>智慧櫃檯隱私權政策</h1>希堤微旅實業有限公司 · 2026 年 12 月 22 日更新</div></header>
+<header><div><small>HOTEL MAPP · TAICHUNG</small><h1>智慧櫃檯隱私權政策</h1>希堤微旅實業有限公司 · 2026 年 12 月 23 日更新</div></header>
 <main>
-<nav aria-label="頁面導覽"><a href="#data">資料用途</a><a href="#retention">保存時間</a><a href="#delete">申請刪除與查閱</a><a href="#en" lang="en">English</a></nav>
+<nav aria-label="頁面導覽"><a href="#data">資料用途</a><a href="#providers">跨境處理</a><a href="#retention">保存時間</a><a href="#delete">申請刪除與查閱</a><a href="#en" lang="en">English</a></nav>
 <section><h2>使用智慧櫃檯前</h2>
 <p>希堤微旅實業有限公司負責營運希堤微旅 AI 智慧櫃檯（Hotel_Mapp_AI_Assistant）。本政策涵蓋網站文字與語音客服、LINE、Facebook Messenger 和 Instagram 私訊，包含測試中的功能。</p>
 <p>您可以只問一般問題，不必提供姓名或電話。請勿傳送證件、完整信用卡資料、密碼、驗證碼或房門密碼。若不想使用 AI，可致電 <a href="tel:+886427078378">04-27078378</a> 洽詢櫃檯。</p></section>
@@ -27,11 +27,22 @@ footer{font-size:.92em;padding-top:0}summary{cursor:pointer;font-weight:650}deta
 <li><b>辨識對話。</b>社群平台提供帳號與訊息識別碼、傳送時間、對話參與者及必要的使用者名稱。我們讀取已授權飯店專業帳號的名稱及編號，核對訊息來源，避免回錯人或重複回覆。私訊功能用來回應您發起的對話，不用於主動發送廣告。</li>
 <li><b>真人協助。</b>獲授權的櫃檯人員可查看近期對話、暫停 AI、回覆及留下結案摘要。若您要求回電或送出留言，我們會處理您提供的姓名、電話、住宿日期、需求及相關聯絡資料。未提供必要資料可能使我們無法回電或核對個案。</li>
 <li><b>維護服務。</b>系統可能處理 IP 位址、瀏覽器資訊、請求時間、回覆狀態及錯誤紀錄，用於安全、除錯與防止濫用。管理員登入使用必要的工作階段 Cookie。改善常見問答時，以去識別後的服務資訊供內部審核。</li></ul></section>
-<section><h2>誰會處理資料？</h2>
-<p>本公司授權人員及受委託的技術服務商依服務需要處理資料。網站及伺服器由 Vercel 提供，短期記憶與客服狀態使用雲端 Redis 儲存。產生 AI 回覆時，相關訊息、必要對話內容或語音可能傳至 OpenAI。使用留言或轉交功能時，必要資料可能經 Resend 傳送給飯店。各項服務會依您使用的功能在台灣、美國及服務商營運的其他地區以電子方式處理或儲存資料。</p>
+<section id="providers"><h2>誰會處理資料？資料會送到哪裡？</h2>
+<p>希堤微旅實業有限公司在台灣管理客服資料。您使用的功能會決定哪些資料送往境外。以下列出目前的服務設定及可能涉及的處理地點，包含經授權的遠端支援。每則訊息只會經過提供該次服務所需的流程。</p>
+<ul>
+<li><b>網站與訊息傳遞 · Vercel</b><br>美國的伺服器接收平台通知、處理訊息與回覆。請求時間、網路位址及錯誤紀錄可能用於安全維護。依所用服務，分析及支援也可能涉及西班牙、英國等地。<a href="https://vercel.com/legal/sub-processors" rel="noreferrer">查看 Vercel 服務商清單</a></li>
+<li><b>短期記憶 · Upstash</b><br>飯店使用位於新加坡的 Redis 資料庫，保存近期對話、接手狀態、加密的回覆路由及防止重複處理所需的代碼。<a href="https://upstash.com/trust/terms" rel="noreferrer">查看 Upstash 的資料存取條件</a></li>
+<li><b>AI 回覆與語音 · OpenAI</b><br>系統可能傳送您的問題、相關對話或網站語音，供模型理解及回覆。API 的雲端運算可能涉及美國、日本、新加坡、歐洲等地。被標記的內容可能交由安全審查人員處理。<a href="https://openai.com/policies/sub-processor-list/" rel="noreferrer">查看 OpenAI 最新處理地點</a></li>
+<li><b>轉交櫃檯 · Resend</b><br>若您確認轉交留言，系統可能透過 Resend 把姓名、聯絡方式、需求及相關對話寄給飯店。郵件內容與投遞紀錄主要在美國處理及儲存。<a href="https://resend.com/security/gdpr" rel="noreferrer">查看 Resend 的資料處理說明</a></li>
+</ul>
+<details><summary>OpenAI API 可能涉及的國家與地區</summary>
+<p>依服務商公布的雲端基礎設施、技術支援與內容審查範圍，可能包括美國、加拿大、墨西哥、巴西、英國、愛爾蘭、比利時、丹麥、芬蘭、法國、德國、義大利、荷蘭、挪威、波蘭、西班牙、瑞典、瑞士、印度、印尼、日本、馬來西亞、菲律賓、新加坡、韓國、阿拉伯聯合大公國、南非、澳洲及紐西蘭。網路傳輸節點會依連線位置而異。實際處理地點依服務、路由與支援需要而定。</p></details>
+<p>海外服務商可能委託其他廠商提供運算、安全防護及技術支援。伺服器所在地只表示主要執行或儲存位置，授權人員也可能從其他地區遠端存取。若希望避免透過上述線上服務提供資料，可直接致電飯店。</p>
+<p>獨立的 Instagram 審查入口只提供飯店帳號核對及限定的測試問答，不提供旅客收件匣或對話查詢。系統會保存測試碼摘要及使用狀態以防重複回覆，邀請碼使用紀錄最長保留 400 天。</p>
 <p>Meta、LINE 及其他原始通訊平台也依各自政策處理帳號與訊息。我們不出售您的個人資料。收到公家機關要求時，我們審查合法性、限於必要範圍揭露，並記錄要求及處理情形。</p></section>
 <section id="retention"><h2>保存時間與安全措施</h2>
 <p>AI 短期對話記憶最多保留最近 20 則紀錄，通常在最後寫入後 24 小時到期，每段記憶自建立起最長 48 小時。系統遮蔽部分常見敏感字串，並以代碼識別對話。用來傳送回覆的帳號路由資料加密儲存，通常在最後更新後 48 小時到期。</p>
+<p>上述記憶期限僅適用於飯店的短期記憶。依 <a href="https://developers.openai.com/api/docs/guides/your-data/" rel="noreferrer">OpenAI 資料保存說明</a>，Responses API 採預設設定時，回覆資料至少保存 30 天。實際期限依功能、帳戶設定及安全或法律要求而異。</p>
 <p>人工接手狀態可保留至結案，以免 AI 提前恢復。上述期限不涵蓋原平台聊天紀錄、已轉交的留言、服務商安全紀錄或另行成立的訂房資料。這些資料依處理目的、法定保存義務、爭議處理需要及各服務商保存規則留存。本公司在目的消失且無其他保存依據時刪除或去識別化。</p></section>
 <section id="delete"><h2>如何查閱、更正或刪除資料？</h2>
 <p>您可申請查詢、閱覽、取得複製本、補充或更正、停止蒐集、處理或利用，以及刪除個人資料。Facebook 和 Instagram 使用者也可依以下方式提出資料刪除要求。</p>
@@ -40,6 +51,6 @@ footer{font-size:.92em;padding-top:0}summary{cursor:pointer;font-weight:650}deta
 <li>我們將依適用法令處理並告知結果。若依法須留存部分紀錄，會說明原因。刪除飯店持有的資料不會自動刪除平台上的訊息，您可另向原平台申請處理。</li></ol>
 <p>希堤微旅實業有限公司<br>407 臺中市西屯區上德里上石路158號1樓</p></section>
 <section id="en" lang="en"><h2>Privacy and data deletion</h2>
-<p>Hotel Mapp Taichung uses your messages, platform identifiers, timestamps and optional voice or contact details to answer questions, route replies and provide staff support. Our service providers may process data outside Taiwan. Short-term AI conversation memory expires within 48 hours of creation. Human takeover records, forwarded requests and platform histories have separate retention periods.</p>
+<p>Hotel Mapp Taichung uses your messages, platform identifiers, timestamps and optional voice or contact details to answer questions, route replies and provide staff support. Hotel Mapp operates in Taiwan. Vercel handles requests in the US, with possible analytics or support in Spain and the UK. Upstash stores recent messages and service state in Singapore. OpenAI processes relevant messages or voice across multiple regions, including the US, Europe and Asia. Resend processes confirmed staff referrals and delivery records primarily in the US. Providers may use subcontractors and authorized remote support in other countries. See the <a href="#providers">provider list and regional details</a>. Short-term AI conversation memory expires within 48 hours of creation. OpenAI’s Responses API retains responses for at least 30 days under default settings. The isolated Instagram review page does not expose guest conversations. It retains hashed invitation use records for up to 400 days to prevent replay. Human takeover records, forwarded requests and platform histories have separate retention periods.</p>
 <p>To request access, correction, deletion or restrictions, call <a href="tel:+886427078378">+886 4 2707 8378</a> or visit the front desk at 1F, No. 158, Shangshi Road, Xitun District, Taichung, Taiwan. Tell us the platform and approximate date. We verify identity before acting and explain any legal retention requirements. Never share passwords or verification codes.</p></section>
 </main><footer>政策如有更新，會在本頁標示日期。<br><a href="/">返回智慧櫃檯</a></footer></body></html>
