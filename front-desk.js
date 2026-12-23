@@ -177,10 +177,22 @@ $("igProbe")?.addEventListener("click", async () => {
   } catch (error) { status(error.message, true); }
   finally { $("igProbe").disabled = false; }
 });
-let igTimer;
+let igTimer, revealTimer;
+function maskCode(){
+  clearTimeout(revealTimer);
+  $("igCode").type="password";
+}
+$("igReveal")?.addEventListener("click",()=>{
+  if(!state.authenticated||!$("igCode").value)return;
+  maskCode();
+  $("igCode").type="text";
+  revealTimer=setTimeout(maskCode,15000);
+});
 function clearIG() {
   if (!$("igCode")) return;
   if (igTimer) clearTimeout(igTimer);
+  maskCode();
+  if($("igReveal"))$("igReveal").hidden=true;
   $("igCode").value = "";
   $("igCode").hidden = $("igCopy").hidden = true;
 }
@@ -193,6 +205,7 @@ $("igSetup")?.addEventListener("click", async () => {
     if (!state.authenticated) return;
     $("igCode").value = code;
     $("igCode").hidden = $("igCopy").hidden = false;
+    if($("igReveal"))$("igReveal").hidden=false;
     igTimer = setTimeout(clearIG, 600000);
   } catch (error) { status(error.message, true); }
   finally { $("igSetup").disabled = false; }
