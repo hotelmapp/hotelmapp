@@ -21,7 +21,14 @@ export async function legacyTest(store,env,action,{http=fetch,now=Date.now,answe
       body:body?JSON.stringify(body):undefined,redirect:"error",signal:AbortSignal.timeout(4000)
     });
     const j=await r.json();
-    if(!r.ok||!j||j.error)throw Object.assign(Error("meta"),{code:j?.error?.code||r.status});
+    if(!r.ok||!j||j.error){
+      const msg=String(j?.error?.message||"");
+      const reason=/advanced access|app review/i.test(msg)?"review":
+        /allow access|connected tools|opt.in|enable.*message/i.test(msg)?"tools":
+        /capability|does not have.*ability/i.test(msg)?"capability":
+        /permission|scope/i.test(msg)?"permission":"other";
+      throw Object.assign(Error("meta"),{code:j?.error?.code||r.status,reason,sub:j?.error?.error_subcode});
+    }
     return j;
   }
   try{
@@ -30,7 +37,7 @@ export async function legacyTest(store,env,action,{http=fetch,now=Date.now,answe
     if(me.id!==page||account?.id!==legacy||account.username!=="hotelmapp")return {stage:"mismatch"};
     if(action==="legacy_begin"){
       stage="permission";
-      await graph(page+"/conversations?platform=instagram&fields=id&limit=1");
+      await graph(page+"/conversations?platform=instagram&fields=id,participants&limit=1");
       const phrase="HM-OLD-"+randomBytes(16).toString("hex")+" "+question;
       if(await store.command(["SET",key,hash(phrase),"EX","600"])!=="OK")return {stage:"store"};
       return {stage:"ready",phrase};
@@ -39,15 +46,22 @@ export async function legacyTest(store,env,action,{http=fetch,now=Date.now,answe
     const expected=await store.command(["GET",key]);
     if(!expected)return {stage:"expired"};
     stage="thread";
-    const list=await graph(page+"/conversations?platform=instagram&fields=id,participants&limit=10");
+    const list=await graph(page+"/conversations?platform=instagram&fields=id,participants&limit=1");
     const matches=(list.data||[]).filter(t=>t.participants?.data?.length===2&&
       t.participants.data.some(p=>p.id===legacy&&p.username==="hotelmapp")&&
       t.participants.data.some(p=>p.username===tester&&/^[1-9]\d+$/.test(p.id)&&p.id!==legacy));
     if(matches.length!==1||!matches[0].id)return {stage:"no_peer"};
     const t=matches[0],peer=t.participants.data.find(p=>p.username===tester);
     stage="message";
-    const thread=await graph(encodeURIComponent(t.id)+"?fields=messages.limit(1){id,from,to,created_time,message}");
-    const m=thread.messages?.data?.[0],age=now()-Date.parse(m?.created_time);
+    const thread=await graph(encodeURIComponent(t.id)+"?fields=messages.limit(2)%7Bid,from,to,created_time,message%7D");
+    const [latest,previous]=thread.messages?.data||[];
+    // Only the previously observed house greeting can follow a valid test.
+    const greeting=latest?.from?.id===legacy&&latest.to?.data?.length===1&&
+      latest.to.data[0].id===peer.id&&typeof latest.message==="string"&&
+      /^您好glen9995[っつッ()´｀\x60▽゜°＾♡~～・^ᐛˊˋᴗᵕ◕‿•。ωー]{0,18}歡迎光臨希堤微旅[~～]小旅人已收到您的訊息，將會盡快給您回覆[！!]歡迎先參考我們的官網房型介紹👉http:\/\/www\.hotelm\.com\.tw\/$/.test(latest.message.replace(/\s/g,""))&&
+      Date.parse(latest.created_time)>=Date.parse(previous?.created_time)&&
+      Date.parse(latest.created_time)-Date.parse(previous?.created_time)<=60000;
+    const m=greeting?previous:latest,age=now()-Date.parse(m?.created_time);
     if(thread.id!==t.id||!m?.id||m.from?.id!==peer.id||m.from.username!==tester||
        m.to?.data?.length!==1||m.to.data[0].id!==legacy||!(age>=0&&age<600000)||
        typeof m.message!=="string"||hash(m.message)!==expected)return {stage:"no_match"};
@@ -60,5 +74,5 @@ export async function legacyTest(store,env,action,{http=fetch,now=Date.now,answe
     stage="send";
     const ack=await graph(page+"/messages",{recipient:{id:peer.id},message:{text:aiMessage(text)}});
     return {stage:ack.message_id&&ack.recipient_id===peer.id?"accepted":"uncertain"};
-  }catch(e){return {stage,...(Number.isInteger(e?.code)?{code:e.code}:{})}}
+  }catch(e){return {stage,...(Number.isInteger(e?.code)?{code:e.code,reason:e.reason,...(Number.isInteger(e.sub)?{sub:e.sub}:{})}:{})}}
 }
